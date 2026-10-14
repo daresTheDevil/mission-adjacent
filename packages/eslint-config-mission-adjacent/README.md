@@ -1,0 +1,95 @@
+# eslint-config-mission-adjacent
+
+ESLint flat config for TypeScript. `typescript-eslint`'s strictest preset, the
+checks no preset turns on, and every rule in
+[`eslint-plugin-mission-adjacent`](../eslint-plugin-mission-adjacent).
+
+> **Not certified, validated, or fit for safety-critical, life-critical or
+> mission-critical use.** Don't use it where a failure can hurt someone. It
+> conforms to no standard, certifies nothing, and comes with no warranty. If you
+> need real certification, you need DO-178C, ISO 26262 or IEC 62304 tooling and
+> an auditor, not an ESLint preset. See the
+> [project README](https://github.com/daresTheDevil/mission-adjacent#readme).
+
+## Install
+
+Not on npm yet.
+
+```sh
+# once published:
+pnpm add -D eslint-config-mission-adjacent eslint typescript-eslint typescript
+```
+
+## Use
+
+Three exports.
+
+The default needs type information, so point it at your tsconfig:
+
+```js
+// eslint.config.js
+import config from 'eslint-config-mission-adjacent';
+
+export default [
+  ...config,
+  {
+    languageOptions: { parserOptions: { projectService: true } },
+  },
+];
+```
+
+`must-use-result` and `require-using` only run on TypeScript files. If your
+`.js` files aren't in a tsconfig, typescript-eslint's `disableTypeChecked` on
+them is enough.
+
+`spine` is the five plugin rules that work on syntax alone, with their own parser
+setup. No tsconfig needed:
+
+```js
+import { spine } from 'eslint-config-mission-adjacent';
+
+export default spine;
+```
+
+`loud` is stricter rules that report thousands of things on old code. Spread it
+after the default. On code that already exists, read
+[`docs/adopting.md`](https://github.com/daresTheDevil/mission-adjacent/blob/main/docs/adopting.md)
+first.
+
+```js
+import config, { loud } from 'eslint-config-mission-adjacent';
+
+export default [
+  ...config,
+  ...loud,
+  {
+    languageOptions: { parserOptions: { projectService: true } },
+  },
+];
+```
+
+## Single exit
+
+Not shipped. Guard clauses are fine here, and most of the standards this draws on dropped the rule ([ADR 0006](https://github.com/daresTheDevil/mission-adjacent/blob/main/docs/adr/0006-single-exit-not-built.md)). If you're held to JSF AV 113 or MISRA C 15.5 anyway, core ESLint can do it:
+
+```js
+import config from 'eslint-config-mission-adjacent';
+
+export default [
+  ...config,
+  {
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'ReturnStatement:not(:function > BlockStatement > ReturnStatement:last-child)',
+        message: 'Single exit: return only as the last statement of the function.',
+      }],
+    },
+  },
+];
+```
+
+It flags any `return` that isn't the last statement of its function body, including both returns in an `if`/`else`. Nested functions are checked on their own. It's a proxy: `throw` isn't counted. If you already set `no-restricted-syntax`, add this entry to your list, since a later block replaces the options instead of merging them.
+
+## License
+
+MIT. The warranty disclaimer in the license and the notice above both apply.

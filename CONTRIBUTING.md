@@ -1,0 +1,44 @@
+# Contributing
+
+One person maintains this. Issues and pull requests are welcome. Replies may be slow.
+
+## Setup
+
+Node 22 or later and pnpm 11.
+
+```sh
+pnpm install
+pnpm build
+```
+
+## Before a pull request
+
+CI runs these, in this order. Run them first:
+
+```sh
+pnpm build
+pnpm typecheck
+pnpm test
+pnpm boundaries
+pnpm --filter harness verify:exhibits
+pnpm type-coverage
+pnpm --filter harness check:applicability
+```
+
+## A new rule
+
+- Put it through [ADR 0003](docs/adr/0003-sort-rules-on-two-axes.md) first. If a tool can't decide it the same way every time, it doesn't belong in the plugin.
+- Say where the idea comes from. A standard, with section and page, or say it's yours. If it's yours, add it to `notFromAStandard` in `docs/applicability.json` and say so in the rule's doc ([ADR 0008](docs/adr/0008-rules-that-cite-a-standard-and-rules-that-dont.md)).
+- If it can't prove what it checks, call it a proxy in the header and the doc.
+- Tests cover what it flags, what it lets through, and what it misses on purpose.
+- A doc in `packages/eslint-plugin-mission-adjacent/docs/rules/`. The idea first, then any code examples under `## TypeScript`.
+- After changing `docs/applicability.json`, run `pnpm --filter harness applicability` and commit the regenerated `docs/applicability.md`.
+
+## A change to a released package
+
+Add a changeset: `pnpm changeset`.
+
+## Not wanted
+
+- Anything that claims conformance to a standard, or that this is fit for safety-critical use ([ADR 0005](docs/adr/0005-no-conformance-claim.md)).
+- Text copied from a paid standard. Rule numbers are fine. Wording isn't.

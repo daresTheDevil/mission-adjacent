@@ -1,0 +1,66 @@
+# Build, types, tests, import boundaries, type coverage and the generated docs.
+# It doesn't lint this repo with its own config yet. verify:exhibits is the step
+# that fails if the plugin's rules stop firing on the code they're meant to catch.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A newer push to the same ref cancels the run already going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.1
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Build before typecheck. The harness typechecks against the plugin's
+      # dist/*.d.ts, and dist isn't committed.
+      - name: Build
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      # No import cycles, and the published packages never import the harness.
+      - name: Boundaries
+        run: pnpm boundaries
+
+      # Fails if the spine stops firing on the samples it should catch.
+      - name: Verify exhibits
+        run: pnpm --filter harness verify:exhibits
+
+      # Floors from the first run. Raise them when the numbers go up.
+      - name: Type coverage
+        run: pnpm type-coverage
+
+      # docs/applicability.md is generated, and every row is checked against the
+      # plugin and config it names.
+      - name: Applicability table
+        run: pnpm --filter harness check:applicability

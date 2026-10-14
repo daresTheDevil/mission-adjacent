@@ -1,0 +1,821 @@
+{
+  "sources": {
+    "Power of 10": "https://spinroot.com/gerard/pdf/P10.pdf",
+    "JSF AV C++": "https://www.stroustrup.com/JSF-AV-rules.pdf",
+    "AUTOSAR C++14": "https://www.autosar.org/fileadmin/standards/R22-11/AP/AUTOSAR_RS_CPP14Guidelines.pdf",
+    "NUREG/CR-6463": "https://www.nrc.gov/reading-rm/doc-collections/nuregs/contract/cr6463/index.html",
+    "JPL D-60411": "https://web.archive.org/web/2023/https://lars-lab.jpl.nasa.gov/JPL_Coding_Standard_C.pdf",
+    "NPR 7150.2D": "https://swehb.nasa.gov/display/SWEHBVD"
+  },
+  "rows": [
+    {
+      "id": "P10-1",
+      "source": "Power of 10",
+      "location": "p.2, rule 1",
+      "summary": "Keep control flow simple. No goto, no setjmp/longjmp, no recursion, direct or indirect.",
+      "rationale": [
+        "env",
+        "quality"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "No goto or setjmp in TS, labels are the only jump left. The recursion ban applies: stack depth is engine-defined and most engines skip tail calls.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/no-unbounded-recursion",
+            "in": "spine"
+          },
+          {
+            "lint": "no-labels",
+            "in": "default"
+          },
+          {
+            "tsc": "allowUnusedLabels=false"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-2",
+      "source": "Power of 10",
+      "location": "p.2, rule 2",
+      "summary": "Every loop has a fixed upper bound a tool can prove statically. Loops meant to run forever must provably never end.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Loops work the same. Iterators, generators and for await make the bound harder to see. They still need one.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/bounded-loops",
+            "in": "spine"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-3",
+      "source": "Power of 10",
+      "location": "p.2-3, rule 3",
+      "summary": "No dynamic memory allocation after initialization.",
+      "rationale": [
+        "env"
+      ],
+      "typescript": {
+        "applies": "no",
+        "why": "Objects, closures, strings and arrays all allocate, and the GC belongs to the engine. Bounded memory has to be measured, not linted.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-4",
+      "source": "Power of 10",
+      "location": "p.3, rule 4",
+      "summary": "A function fits on one printed page, one line per statement or declaration. About 60 lines.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral.",
+        "enforcedBy": [
+          {
+            "lint": "max-lines-per-function",
+            "in": "default",
+            "note": "off for test files"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-5",
+      "source": "Power of 10",
+      "location": "p.3-4, rule 5",
+      "summary": "Average at least two side-effect-free Boolean assertions per function, each with an explicit recovery. Trivially true ones don't count.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral. A throwing guard clause is the TS spelling of the source's assert-and-return-error pattern.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/require-assertion-density",
+            "in": "spine"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-6",
+      "source": "Power of 10",
+      "location": "p.4, rule 6",
+      "summary": "Declare data objects at the smallest possible scope.",
+      "rationale": [
+        "quality",
+        "confusion"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "let and const are block-scoped. var and mutable module-level state are the gaps.",
+        "enforcedBy": [
+          {
+            "lint": "no-var",
+            "in": "default",
+            "note": "from strictTypeChecked"
+          },
+          {
+            "lint": "prefer-const",
+            "in": "default",
+            "note": "from strictTypeChecked"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-7",
+      "source": "Power of 10",
+      "location": "p.4, rule 7",
+      "summary": "Callers check every non-void return value (cast to void to drop one on purpose). Each function checks its own parameters.",
+      "rationale": [
+        "runtime",
+        "quality"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "The return half carries over, and `void expr` is the explicit discard. The parameter half is mostly done by types, except values that came in through any, JSON or a cast.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/must-use-result",
+            "in": "default"
+          },
+          {
+            "lint": "@typescript-eslint/no-floating-promises",
+            "in": "default"
+          },
+          {
+            "tsc": "strict"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-8",
+      "source": "Power of 10",
+      "location": "p.4-5, rule 8",
+      "summary": "Limit the preprocessor to includes and simple macros. No token pasting, varargs or recursive macros; justify conditional compilation.",
+      "rationale": [
+        "confusion",
+        "quality"
+      ],
+      "typescript": {
+        "applies": "no",
+        "why": "TS has no preprocessor. Mapping it to eval is my analogy. Build-time env flags are the real analog and nothing checks them.",
+        "enforcedBy": [
+          {
+            "lint": "no-eval",
+            "in": "default"
+          },
+          {
+            "lint": "no-new-func",
+            "in": "default"
+          },
+          {
+            "lint": "@typescript-eslint/no-implied-eval",
+            "in": "default",
+            "note": "from strictTypeChecked"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-9",
+      "source": "Power of 10",
+      "location": "p.5, rule 9",
+      "summary": "Restrict pointers: one dereference level, none hidden in macros or typedefs, no function pointers.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "No raw pointers, but references alias freely and every callback is a function pointer. The function-pointer ban can't be followed in normal TS.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "P10-10",
+      "source": "Power of 10",
+      "location": "p.5, rule 10",
+      "summary": "Compile with every warning on at the most pedantic setting, zero warnings. Run static analyzers daily, zero warnings.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral. tsc plus type-aware lint is the TS version.",
+        "enforcedBy": [
+          {
+            "tsc": "every flag in tsconfig.strict.json"
+          },
+          {
+            "preset": "strictTypeChecked",
+            "in": "default"
+          },
+          {
+            "rung": "static-analysis"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "JSF AV 1",
+      "source": "JSF AV C++",
+      "location": "§3.2, p.12",
+      "summary": "A function holds at most 200 logical source lines of code. A 'will' rule.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral. My 60-line cap is far stricter.",
+        "enforcedBy": [
+          {
+            "lint": "max-lines-per-function",
+            "in": "default",
+            "note": "off for test files"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 3",
+      "source": "JSF AV C++",
+      "location": "§3.2, p.12; Appendix A p.66",
+      "summary": "Cyclomatic complexity 20 or less per function. A switch with many cases may go over.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral. Counting && || ?? as decisions only raises the score, so a pass here is a pass under AV 3.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/cyclomatic-complexity",
+            "in": "spine"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "JSF AV 15",
+      "source": "JSF AV C++",
+      "location": "§4.4.3, p.18; Appendix A p.69",
+      "summary": "Provide run-time checking (defensive programming). For SEAL 1/2, hazard analysis decides which checks: overflow, bounds, range.",
+      "rationale": [
+        "runtime"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Types are erased at run time. Anything from any, JSON.parse or I/O needs a real check.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/require-assertion-density",
+            "in": "spine"
+          },
+          {
+            "rung": "review"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 110",
+      "source": "JSF AV C++",
+      "location": "§4.13.1, p.41",
+      "summary": "No function takes more than 7 arguments. Some constructors may. A 'will' rule.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral. An options object counts as one argument, same as a struct in C++.",
+        "enforcedBy": [
+          {
+            "lint": "max-params",
+            "in": "default"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "JSF AV 113",
+      "source": "JSF AV C++",
+      "location": "§4.13.2, p.41",
+      "summary": "Functions have a single exit point, unless that would obscure the logic. A 'will' rule.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "Applies as written, but its own exception covers guard clauses. Power of 10 rule 1 says early error returns are fine. Not shipped (ADR 0006). The config README has an opt-in no-restricted-syntax selector.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 115",
+      "source": "JSF AV C++",
+      "location": "§4.13.2, p.41",
+      "summary": "If a function returns error information, the caller tests it. A 'will' rule.",
+      "rationale": [
+        "runtime",
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Result types and rejected promises are the TS forms of returned error information.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/must-use-result",
+            "in": "default"
+          },
+          {
+            "lint": "@typescript-eslint/no-floating-promises",
+            "in": "default"
+          },
+          {
+            "lint": "@typescript-eslint/no-misused-promises",
+            "in": "default"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 119",
+      "source": "JSF AV C++",
+      "location": "§4.13.4, p.42",
+      "summary": "No direct or indirect recursion. Allowed for SEAL 3 or general-purpose code, or when the max depth is proven to fit.",
+      "rationale": [
+        "env",
+        "runtime"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Stack size is engine-defined and overflow is a RangeError at run time. The proven-depth exception maps to recursion over a structure with a known bound.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/no-unbounded-recursion",
+            "in": "spine"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 142",
+      "source": "JSF AV C++",
+      "location": "§4.16, p.47",
+      "summary": "Initialize every variable before use. Exception: a name that must exist before its value arrives, like stream input.",
+      "rationale": [
+        "runtime"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "No garbage reads in JS. let/const throw in the TDZ, var and unset fields read undefined. tsc's definite-assignment check covers most cases.",
+        "enforcedBy": [
+          {
+            "tsc": "strict (definite assignment, strictPropertyInitialization)"
+          },
+          {
+            "lint": "@typescript-eslint/init-declarations",
+            "in": "loud"
+          },
+          {
+            "lint": "no-var",
+            "in": "default",
+            "note": "from strictTypeChecked"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 151",
+      "source": "JSF AV C++",
+      "location": "§4.18, p.49",
+      "summary": "No bare numeric literals; use named constants. 0 and 1 are fine where they're plain logic. A 'will' rule.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral. The config also lets -1 through, which the source doesn't list.",
+        "enforcedBy": [
+          {
+            "lint": "@typescript-eslint/no-magic-numbers",
+            "in": "loud",
+            "note": "ignores -1, 0 and 1"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "JSF AV 170",
+      "source": "JSF AV C++",
+      "location": "§4.22, p.52",
+      "summary": "No more than 2 levels of pointer indirection.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "no",
+        "why": "TS has no pointer syntax. A reference is one level by construction, and nested properties aren't indirection in the C sense.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 180",
+      "source": "JSF AV C++",
+      "location": "§4.23, p.54",
+      "summary": "No implicit conversions that may lose information. Turn on compiler warnings for value-destroying conversions.",
+      "rationale": [
+        "runtime",
+        "confusion"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "No int narrowing, but JS coerces in ==, unary +, string concat. Bitwise ops truncate to int32 and integers past 2^53 lose precision.",
+        "enforcedBy": [
+          {
+            "lint": "eqeqeq",
+            "in": "default"
+          },
+          {
+            "lint": "no-implicit-coercion",
+            "in": "default"
+          },
+          {
+            "lint": "@typescript-eslint/restrict-plus-operands",
+            "in": "default",
+            "note": "from strictTypeChecked"
+          },
+          {
+            "lint": "@typescript-eslint/restrict-template-expressions",
+            "in": "default",
+            "note": "from strictTypeChecked"
+          },
+          {
+            "lint": "@typescript-eslint/strict-boolean-expressions",
+            "in": "loud"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 188",
+      "source": "JSF AV C++",
+      "location": "§4.24, p.56",
+      "summary": "Labels only in switch statements.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "A JavaScript switch has no labels, so that means none. Labels in TS only serve labeled break and continue.",
+        "enforcedBy": [
+          {
+            "lint": "no-labels",
+            "in": "default"
+          },
+          {
+            "tsc": "allowUnusedLabels=false"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "JSF AV 189",
+      "source": "JSF AV C++",
+      "location": "§4.24, p.56",
+      "summary": "No goto. Exception: goto may break out of nested loops when the alternative is worse.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "TS has no goto. Labeled break/continue is the closest thing, and breaking out of nested loops is the case AV 189 allows.",
+        "enforcedBy": [
+          {
+            "lint": "no-labels",
+            "in": "default"
+          },
+          {
+            "tsc": "allowUnusedLabels=false"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "JSF AV 194",
+      "source": "JSF AV C++",
+      "location": "§4.24, p.57",
+      "summary": "A switch that doesn't test every enumeration value has a final default.",
+      "rationale": [
+        "quality",
+        "confusion"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Unions and enums make this checkable by the type checker.",
+        "enforcedBy": [
+          {
+            "lint": "@typescript-eslint/switch-exhaustiveness-check",
+            "in": "default"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "JSF AV 206",
+      "source": "JSF AV C++",
+      "location": "§4.26, p.59",
+      "summary": "No heap allocation or deallocation after initialization.",
+      "rationale": [
+        "env"
+      ],
+      "typescript": {
+        "applies": "no",
+        "why": "Same as Power of 10 rule 3. Allocation is implicit and the GC is the engine's.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JSF AV 209",
+      "source": "JSF AV C++",
+      "location": "§4.28.1, p.60",
+      "summary": "Don't use int, short, long, float, double directly; typedef fixed-size equivalents per compiler.",
+      "rationale": [
+        "env"
+      ],
+      "typescript": {
+        "applies": "no",
+        "why": "number is an IEEE-754 double on every engine. There's no platform-sized type to replace.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "AUTOSAR A0-1-2",
+      "source": "AUTOSAR C++14",
+      "location": "§6.0.1, p.22",
+      "summary": "Use the return value of any non-void function except overloaded operators. A cast to void marks a deliberate discard.",
+      "rationale": [
+        "runtime",
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Same idea. `void expr` is the TS discard.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/must-use-result",
+            "in": "default"
+          },
+          {
+            "lint": "@typescript-eslint/no-floating-promises",
+            "in": "default"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "AUTOSAR A4-7-1",
+      "source": "AUTOSAR C++14",
+      "location": "§6.4.7, p.71",
+      "summary": "An integer expression must not lose data through overflow, underflow or wrap-around.",
+      "rationale": [
+        "runtime"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "No fixed-width ints, but number loses integer precision past 2^53, bitwise ops wrap at 32 bits and typed arrays wrap on store.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "AUTOSAR A7-5-2",
+      "source": "AUTOSAR C++14",
+      "location": "§6.7.5, p.149",
+      "summary": "No direct or indirect recursion. Exempt: variadic-template and constexpr recursion, which run at compile time.",
+      "rationale": [
+        "env",
+        "runtime"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Same stack-depth problem. The compile-time exemptions have no run-time TS equivalent.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/no-unbounded-recursion",
+            "in": "spine"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "AUTOSAR A8-5-0",
+      "source": "AUTOSAR C++14",
+      "location": "§6.8.5, p.171",
+      "summary": "All memory is initialized before it's read. Static storage is zero-initialized and needs nothing extra.",
+      "rationale": [
+        "runtime"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "Same as JSF AV 142. JS never reads garbage, it reads undefined or throws in the TDZ.",
+        "enforcedBy": [
+          {
+            "tsc": "strict (definite assignment, strictPropertyInitialization)"
+          },
+          {
+            "lint": "@typescript-eslint/init-declarations",
+            "in": "loud"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "AUTOSAR A18-5-2",
+      "source": "AUTOSAR C++14",
+      "location": "§6.18.5, p.345",
+      "summary": "No non-placement new or delete expressions. Hand dynamic objects to smart pointers or RAII managers.",
+      "rationale": [
+        "runtime",
+        "quality"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "Memory is GC'd, so the literal rule is moot. Handles, locks and connections still need an owner, and `using` is the RAII analog.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/require-using",
+            "in": "default"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "AUTOSAR A18-5-7",
+      "source": "AUTOSAR C++14",
+      "location": "§6.18.5, p.352; §1 Background p.9",
+      "summary": "If the allocator's worst-case time isn't known, allocate and free only in non-realtime phases such as init.",
+      "rationale": [
+        "env"
+      ],
+      "typescript": {
+        "applies": "no",
+        "why": "Same as Power of 10 rule 3. JS has no non-allocating phase to move allocation into.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "NUREG/CR-6463 2.4.3.2",
+      "source": "NUREG/CR-6463",
+      "location": "§2.4.3.2, p.2-24",
+      "summary": "Each variable serves a single purpose.",
+      "rationale": [
+        "quality",
+        "confusion"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral.",
+        "enforcedBy": [
+          {
+            "lint": "no-param-reassign",
+            "in": "default"
+          },
+          {
+            "lint": "prefer-const",
+            "in": "default",
+            "note": "from strictTypeChecked"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "NUREG/CR-6463 4.2.2.1",
+      "source": "NUREG/CR-6463",
+      "location": "§4.2.2.1, p.4-43 to 4-44",
+      "summary": "Handle exceptions locally. In C/C++, check errno after math library calls and check fopen/fseek results before going on.",
+      "rationale": [
+        "runtime"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "Checking I/O results carries over. errno doesn't exist; JS math returns NaN or Infinity instead of failing.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/must-use-result",
+            "in": "default"
+          },
+          {
+            "lint": "@typescript-eslint/no-floating-promises",
+            "in": "default"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "JPL D-60411 Rule 9",
+      "source": "JPL D-60411",
+      "location": "LOC-2, p.11",
+      "summary": "Avoid locks on shared data. If used, nest them in one documented order, and unlock in the function that locked.",
+      "rationale": [
+        "runtime",
+        "quality"
+      ],
+      "typescript": {
+        "applies": "partial",
+        "why": "One thread per realm, but async code holds locks, handles and transactions across awaits. `using` keeps the release in the acquiring scope.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/require-using",
+            "in": "default"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "NPR 7150.2D SWE-219",
+      "source": "NPR 7150.2D",
+      "location": "§3.7.4",
+      "summary": "Safety-critical software components get 100 percent MC/DC test coverage.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Any language with Boolean decisions. && || ?? and optional chaining all add conditions.",
+        "enforcedBy": [],
+        "proxy": true
+      }
+    },
+    {
+      "id": "NPR 7150.2D SWE-220",
+      "source": "NPR 7150.2D",
+      "location": "§3.7.5",
+      "summary": "Safety-critical components have cyclomatic complexity 15 or lower. Exceedances need a reviewed, justified waiver.",
+      "rationale": [
+        "quality"
+      ],
+      "typescript": {
+        "applies": "yes",
+        "why": "Language-neutral metric.",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/cyclomatic-complexity",
+            "in": "spine",
+            "note": "ships at 20; needs max: 15 to match"
+          }
+        ],
+        "proxy": false
+      }
+    }
+  ],
+  "notFromAStandard": {
+    "mission-adjacent/cognitive-complexity": "Campbell's Cognitive Complexity, with Sonar's default of 15. No safety standard defines it. It ships because plain cyclomatic complexity can't tell a flat run of defaults from real nesting, and the message says whose number it is."
+  }
+}

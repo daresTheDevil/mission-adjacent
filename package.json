@@ -1,0 +1,28 @@
+{
+  "name": "mission-adjacent-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ESLint rules, a flat config and a tsconfig preset that push TypeScript toward safety-critical coding standards. Not certified for safety-critical use.",
+  "type": "module",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10"
+  },
+  "packageManager": "pnpm@11.5.1",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "boundaries": "depcruise packages --config .dependency-cruiser.cjs",
+    "changeset": "changeset",
+    "release": "pnpm build && changeset publish",
+    "type-coverage": "type-coverage -p packages/eslint-plugin-mission-adjacent/tsconfig.json --strict --at-least 99.4 && type-coverage -p packages/harness/tsconfig.json --strict --at-least 99"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.31.0",
+    "dependency-cruiser": "^17.4.3",
+    "type-coverage": "^2.30.3",
+    "typescript": "catalog:"
+  }
+}

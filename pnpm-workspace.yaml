@@ -1,0 +1,22 @@
+packages:
+  - 'packages/*'
+
+# One version of each shared dependency across the plugin, config and harness.
+catalog:
+  typescript: ^6.0.3
+  typescript-eslint: ^8.60.1
+  '@typescript-eslint/utils': ^8.60.1
+  '@typescript-eslint/types': ^8.60.1
+  '@typescript-eslint/rule-tester': ^8.60.1
+  eslint: ^10.4.1
+  # Versioned apart from eslint. Same major, its own minor and patch.
+  '@eslint/js': ^10.0.1
+  vitest: ^4.1.8
+  fast-check: ^4.8.0
+  '@fast-check/vitest': ^0.4.1
+  '@types/node': ^25.9.1
+  tsx: ^4.22.0
+
+# esbuild downloads its native binary in a postinstall. tsx and vitest need it.
+allowBuilds:
+  esbuild: true

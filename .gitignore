@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.eslintcache
+coverage/
+reports/
+.stryker-tmp/
+.supercov/
+.DS_Store

@@ -1,0 +1,94 @@
+import type { TSESTree } from '@typescript-eslint/types';
+import type { TSESLint } from '@typescript-eslint/utils';
+
+export function isNode(value: unknown): value is TSESTree.Node {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { type?: unknown }).type === 'string'
+  );
+}
+
+export function isFunctionNode(node: TSESTree.Node): boolean {
+  return (
+    node.type === 'FunctionDeclaration' ||
+    node.type === 'FunctionExpression' ||
+    node.type === 'ArrowFunctionExpression'
+  );
+}
+
+export type FunctionNode =
+  | TSESTree.FunctionDeclaration
+  | TSESTree.FunctionExpression
+  | TSESTree.ArrowFunctionExpression;
+
+/** The name a function is called by: its own, or the variable it's assigned to. Methods get null. */
+export function functionName(node: FunctionNode): TSESTree.Identifier | null {
+  if (node.type !== 'ArrowFunctionExpression' && node.id !== null) {
+    return node.id;
+  }
+  const parent = node.parent;
+  if (
+    parent.type === 'VariableDeclarator' &&
+    parent.init === node &&
+    parent.id.type === 'Identifier'
+  ) {
+    return parent.id;
+  }
+  return null;
+}
+
+/**
+ * The calls inside `node` that go to the function itself. Scope analysis, not a
+ * name match, so a parameter or inner function with the same name doesn't count.
+ */
+export function selfCalls(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  node: FunctionNode,
+): Set<TSESTree.Node> {
+  const calls = new Set<TSESTree.Node>();
+  const name = functionName(node);
+  if (name === null) {
+    return calls;
+  }
+  const variable = sourceCode
+    .getDeclaredVariables(name.parent)
+    .find((candidate) => candidate.name === name.name);
+  const [start, end] = node.range;
+  for (const { identifier } of variable?.references ?? []) {
+    const call = identifier.parent;
+    if (
+      identifier.range[0] >= start &&
+      identifier.range[1] <= end &&
+      call?.type === 'CallExpression' &&
+      call.callee === identifier
+    ) {
+      calls.add(call);
+    }
+  }
+  return calls;
+}
+
+/**
+ * Every direct child node, skipping the `parent` back-reference. Don't call it
+ * on `Program`: its tokens and comments have a `type` too and pass for nodes.
+ */
+export function childrenOf(node: TSESTree.Node): TSESTree.Node[] {
+  const children: TSESTree.Node[] = [];
+  for (const key of Object.keys(node)) {
+    if (key === 'parent') {
+      continue;
+    }
+    const value = (node as unknown as Record<string, unknown>)[key];
+    if (isNode(value)) {
+      children.push(value);
+    } else if (Array.isArray(value)) {
+      for (const item of value) {
+        if (isNode(item)) {
+          children.push(item);
+        }
+      }
+    }
+  }
+  return children;
+}

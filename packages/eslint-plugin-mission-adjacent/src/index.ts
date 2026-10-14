@@ -1,0 +1,19 @@
+import { boundedLoops } from './rules/bounded-loops.js';
+import { cognitiveComplexity } from './rules/cognitive-complexity.js';
+import { cyclomaticComplexity } from './rules/cyclomatic-complexity.js';
+import { mustUseResult } from './rules/must-use-result.js';
+import { noUnboundedRecursion } from './rules/no-unbounded-recursion.js';
+import { requireAssertionDensity } from './rules/require-assertion-density.js';
+import { requireUsing } from './rules/require-using.js';
+
+export const rules = {
+  'bounded-loops': boundedLoops,
+  'cognitive-complexity': cognitiveComplexity,
+  'cyclomatic-complexity': cyclomaticComplexity,
+  'must-use-result': mustUseResult,
+  'no-unbounded-recursion': noUnboundedRecursion,
+  'require-assertion-density': requireAssertionDensity,
+  'require-using': requireUsing,
+};
+
+export default { rules };

@@ -1,0 +1,62 @@
+# eslint-plugin-mission-adjacent
+
+ESLint rules for TypeScript, drawn from safety-critical coding standards (Power
+of 10, JSF AV C++, AUTOSAR C++14, NUREG/CR-6463, JPL D-60411, NASA NPR 7150.2D).
+These are the rules `typescript-eslint` doesn't already have.
+
+> **Not certified, validated, or fit for safety-critical, life-critical or
+> mission-critical use.** Don't use it where a failure can hurt someone. It
+> conforms to no standard, certifies nothing, and comes with no warranty. If you
+> need real certification, you need DO-178C, ISO 26262 or IEC 62304 tooling and
+> an auditor, not an ESLint plugin. See the
+> [project README](https://github.com/daresTheDevil/mission-adjacent#readme).
+
+## Rules
+
+Each rule has a doc in [`docs/rules/`](docs/rules/) with what it flags, where the
+idea comes from, and what it misses.
+
+These five work on syntax alone:
+
+| Rule | Comes from | What it flags |
+|---|---|---|
+| [`require-assertion-density`](docs/rules/require-assertion-density.md) | Power of 10 rule 5 | Functions over a few statements with fewer than two assertions. A throwing guard clause counts. |
+| [`bounded-loops`](docs/rules/bounded-loops.md) | Power of 10 rule 2 | `while (true)` and `for (;;)` with nothing that leaves the loop. A proxy: it can't prove a bound. |
+| [`no-unbounded-recursion`](docs/rules/no-unbounded-recursion.md) | Power of 10 rule 1, JSF AV 119, AUTOSAR A7-5-2 | A function or arrow that calls itself before any guard. A proxy for unbounded stack. |
+| [`cyclomatic-complexity`](docs/rules/cyclomatic-complexity.md) | JSF AV 3, NASA SWE-220, NIST SP 500-235 | McCabe complexity over the limit, counted exactly like core `complexity`. |
+| [`cognitive-complexity`](docs/rules/cognitive-complexity.md) | Campbell, not a safety standard | Nesting-weighted complexity over Sonar's 15. |
+
+These two need type information:
+
+| Rule | Comes from | What it flags |
+|---|---|---|
+| [`must-use-result`](docs/rules/must-use-result.md) | JSF AV 115, AUTOSAR A0-1-2, Power of 10 rule 7 | A `Result` (or any type you name) that nothing reads. |
+| [`require-using`](docs/rules/require-using.md) | AUTOSAR A18-5-2, JPL D-60411 rule 9, stretched | A disposable local that nothing releases or hands on. |
+
+## Complexity limits
+
+`cyclomatic-complexity` takes a `max`. The default is 20, from JSF AV 3. 10 is
+McCabe's and NIST's, and 15 is NASA's (SWE-220). Below 10 the message stops
+citing anyone, because nobody asks for that.
+
+`cognitive-complexity` is there because plain cyclomatic complexity counts every
+`||`, `??` and `?:`. A flat run of field defaults scores higher than real
+nesting. Its default of 15 is Sonar's, and the message says so.
+
+## Install
+
+Not on npm yet.
+
+```sh
+# once published:
+pnpm add -D eslint-plugin-mission-adjacent eslint typescript
+```
+
+You probably want [`eslint-config-mission-adjacent`](../eslint-config-mission-adjacent)
+instead. It turns these on and sets up the parser.
+
+Needs `eslint` 8.57 or later and `typescript` >=5.4.0 <6.1.0.
+
+## License
+
+MIT. The warranty disclaimer in the license and the notice above both apply.
