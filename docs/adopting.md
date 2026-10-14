@@ -108,4 +108,4 @@ I ran it against Clang's `-fcoverage-mcdc` on nine decisions with three input se
 - A single-condition `if` counts toward its MC/DC total. Clang leaves those to branch coverage. Covering one only takes both branches, so this moves the percentage a little and hides nothing.
 - It's young and has one maintainer.
 
-Coverage runs locally with no account. Its quality and security scoring is a separate feature that sends code to an API, and only runs with a key set.
+Use it for coverage and MC/DC only. Those run locally, need no account and give the same answer every run. Its scoring features (quality, security and assertions) send your code to a paid hosted service and come back with a judgment instead of a measurement, so they aren't a rung here. Assertion scoring asks the question [mutation testing](#mutation-testing) answers, and Stryker answers it by running the mutants.
