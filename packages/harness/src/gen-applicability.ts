@@ -13,8 +13,9 @@ import type { Linter } from 'eslint';
 import config, { loud, spine } from 'eslint-config-mission-adjacent';
 import plugin from 'eslint-plugin-mission-adjacent';
 
-import { problems, render } from './applicability.js';
-import type { ResolvedRules, Table } from './applicability.js';
+import { problems, render, toolRuleId } from './applicability.js';
+import type { ResolvedRules, Rigor, StackResolver, Table } from './applicability.js';
+import { firesOnSample, sampledRules } from './squawk.js';
 
 const docs = fileURLToPath(new URL('../../../docs/', import.meta.url));
 const source = `${docs}applicability.json`;
@@ -27,6 +28,30 @@ async function resolve(exported: Linter.Config[]): Promise<ResolvedRules> {
   return resolved.rules ?? {};
 }
 
+/**
+ * Postgres asks squawk itself: a rule is on at a rigor when it fires on its own
+ * bad sample under that rigor's config. sqlc vet has no config yet, so it's off.
+ */
+function postgresResolver(): StackResolver {
+  const seen = new Map<string, boolean>();
+  const squawkOn = (rule: string, rigor: Rigor): boolean => {
+    const key = `${rigor} ${rule}`;
+    const known = seen.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const on = firesOnSample(rule, rigor);
+    seen.set(key, on);
+    return on;
+  };
+  return {
+    isOn: (tool, rule, rigor) => tool === 'squawk' && squawkOn(rule, rigor),
+    strict: sampledRules()
+      .filter((rule) => squawkOn(rule, 'strict'))
+      .map((rule) => toolRuleId('squawk', rule)),
+  };
+}
+
 async function main(): Promise<number> {
   // Not validated. A file with the wrong shape fails later with a worse error,
   // or renders `undefined` into the table.
@@ -37,8 +62,8 @@ async function main(): Promise<number> {
     // `loud` alone names no files, so it only applies once something else claims .ts.
     loud: await resolve([...config, ...loud]),
   };
-  // No other stack ships a config yet, so none can name a tool rule.
-  const found = problems(table, Object.keys(plugin.rules), configs, {});
+  // Go and Python ship no config yet, so neither can name a tool rule.
+  const found = problems(table, Object.keys(plugin.rules), configs, { postgres: postgresResolver() });
   if (found.length > 0) {
     console.error('docs/applicability.json disagrees with the code:');
     for (const problem of found) {

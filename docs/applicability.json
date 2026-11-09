@@ -5,7 +5,8 @@
     "AUTOSAR C++14": "https://www.autosar.org/fileadmin/standards/R22-11/AP/AUTOSAR_RS_CPP14Guidelines.pdf",
     "NUREG/CR-6463": "https://www.nrc.gov/reading-rm/doc-collections/nuregs/contract/cr6463/index.html",
     "JPL D-60411": "https://web.archive.org/web/2023/https://lars-lab.jpl.nasa.gov/JPL_Coding_Standard_C.pdf",
-    "NPR 7150.2D": "https://swehb.nasa.gov/display/SWEHBVD"
+    "NPR 7150.2D": "https://swehb.nasa.gov/display/SWEHBVD",
+    "PostgreSQL 18": "https://www.postgresql.org/docs/18/"
   },
   "rows": [
     {
@@ -813,9 +814,527 @@
         ],
         "proxy": false
       }
+    },
+    {
+      "id": "PG-1",
+      "source": "PostgreSQL 18",
+      "location": "CREATE INDEX, CONCURRENTLY",
+      "summary": "A standard index build locks out writes, but not reads, on the table until it's done. CONCURRENTLY doesn't.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags every CREATE INDEX without CONCURRENTLY, even on a table created earlier in the same file.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "require-concurrent-index-creation",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-2",
+      "source": "PostgreSQL 18",
+      "location": "DROP INDEX, CONCURRENTLY",
+      "summary": "A normal DROP INDEX takes ACCESS EXCLUSIVE on the table and blocks every other access until it's done.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags DROP INDEX without CONCURRENTLY.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "require-concurrent-index-deletion",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-3",
+      "source": "PostgreSQL 18",
+      "location": "REINDEX, CONCURRENTLY and Notes",
+      "summary": "REINDEX locks out writes on the table and takes ACCESS EXCLUSIVE on the index, which blocks nearly every query on the table.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags REINDEX without CONCURRENTLY.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "require-concurrent-reindex",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-4",
+      "source": "PostgreSQL 18",
+      "location": "CREATE INDEX, Building Indexes Concurrently; DROP INDEX, CONCURRENTLY; ALTER TABLE, DETACH PARTITION",
+      "summary": "CREATE INDEX, DROP INDEX and DETACH PARTITION can't run CONCURRENTLY inside a transaction block. A failed concurrent build leaves an INVALID index that still costs every write, and a unique one keeps enforcing.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk only flags CREATE INDEX CONCURRENTLY, and only when it sees a BEGIN in the file or assume_in_transaction is set. It misses DROP INDEX, REINDEX and DETACH PARTITION CONCURRENTLY inside BEGIN, which Postgres rejects at run time anyway. Review: after a concurrent build, check pg_index.indisvalid.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "ban-concurrent-index-creation-in-transaction",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "PG-5",
+      "source": "PostgreSQL 18",
+      "location": "ALTER TABLE, Description and DETACH PARTITION",
+      "summary": "ALTER TABLE takes ACCESS EXCLUSIVE unless the subform says otherwise. DETACH PARTITION only says otherwise with CONCURRENTLY.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags DETACH PARTITION without CONCURRENTLY.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "require-concurrent-partition-detach",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-6",
+      "source": "PostgreSQL 18",
+      "location": "VACUUM, Description; CLUSTER, Description",
+      "summary": "VACUUM FULL and CLUSTER hold ACCESS EXCLUSIVE on the table for the whole rewrite.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk only fires when pg_version is 19 or later, because its fix, REPACK (CONCURRENTLY), is new in 19. 19 was at RC 1 on 2026-11-09. On 18 and earlier nothing here flags VACUUM FULL or CLUSTER.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "prefer-repack",
+            "in": "baseline",
+            "note": "pg_version 19+"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "PG-7",
+      "source": "PostgreSQL 18",
+      "location": "13.3.4 Deadlocks; 19.11.1 lock_timeout",
+      "summary": "A transaction waiting for a table or row lock waits indefinitely. lock_timeout aborts the wait, and it's 0, meaning off, by default.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags a file with DDL that doesn't set lock_timeout first. The manual doesn't say how long to wait or that later queries queue behind the waiting DDL. Both are from practice.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "require-lock-timeout",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-8",
+      "source": "PostgreSQL 18",
+      "location": "19.11.1 statement_timeout",
+      "summary": "statement_timeout aborts a statement that runs longer than the limit, and it's 0, meaning off, by default.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags a file with DDL that doesn't set statement_timeout. The number is the repo's call.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "require-statement-timeout",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-9",
+      "source": "PostgreSQL 18",
+      "location": "ALTER TABLE, ADD table_constraint and Notes",
+      "summary": "ADD FOREIGN KEY takes SHARE ROW EXCLUSIVE on both tables and scans for violations, locking out updates until commit. NOT VALID skips the scan. VALIDATE CONSTRAINT later takes only SHARE UPDATE EXCLUSIVE.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags a foreign key or CHECK added to an existing table without NOT VALID.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "adding-foreign-key-constraint",
+            "in": "baseline"
+          },
+          {
+            "tool": "squawk",
+            "rule": "constraint-missing-not-valid",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-10",
+      "source": "PostgreSQL 18",
+      "location": "ALTER TABLE, SET/DROP NOT NULL",
+      "summary": "SET NOT NULL scans the whole table under ACCESS EXCLUSIVE, unless a valid CHECK constraint already proves there are no NULLs.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags SET NOT NULL.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "adding-not-nullable-field",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-11",
+      "source": "PostgreSQL 18",
+      "location": "ALTER TABLE, Notes",
+      "summary": "Adding a column with a volatile default, a stored generated column, an identity column, or a domain type that has constraints rewrites the table and its indexes. A non-volatile default doesn't.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags volatile defaults, stored generated columns and identity columns. It misses a column of a constrained domain type. PG-14 catches the domain when it's created.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "adding-field-with-default",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "PG-12",
+      "source": "PostgreSQL 18",
+      "location": "ALTER TABLE, ADD table_constraint and ADD table_constraint_using_index",
+      "summary": "Most forms of ADD table_constraint take ACCESS EXCLUSIVE, so a plain ADD UNIQUE or ADD PRIMARY KEY builds its index under it. Adding the constraint USING INDEX, on an index built CONCURRENTLY first, is fast.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags ADD UNIQUE without USING INDEX, and a column added to an existing table with PRIMARY KEY inline.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "disallowed-unique-constraint",
+            "in": "baseline"
+          },
+          {
+            "tool": "squawk",
+            "rule": "adding-serial-primary-key-field",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-13",
+      "source": "PostgreSQL 18",
+      "location": "ALTER TABLE, Notes",
+      "summary": "Changing a column's type rewrites the table and its indexes, unless the old type is binary coercible to the new one. Even then the indexes may be rebuilt.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags every type change, including binary-coercible ones like text to varchar that skip the rewrite. Those still take ACCESS EXCLUSIVE.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "changing-column-type",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-14",
+      "source": "PostgreSQL 18",
+      "location": "ALTER DOMAIN, ADD domain_constraint; ALTER TABLE, Notes",
+      "summary": "Adding a constraint to a domain checks every column that uses it. Adding a column of a domain type that has constraints rewrites the table.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags a constraint added to a domain, and a domain created with one.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "ban-alter-domain-with-add-constraint",
+            "in": "baseline"
+          },
+          {
+            "tool": "squawk",
+            "rule": "ban-create-domain-with-constraint",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-15",
+      "source": "PostgreSQL 18",
+      "location": "8.7.4 Implementation Details; ALTER TYPE, Notes",
+      "summary": "Enum values can't be removed and their order can't change, short of dropping the type. A value added inside a transaction block can't be used until commit.",
+      "rationale": [
+        "quality"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "A new value reaches code that doesn't know it, and the order can't be fixed later. squawk flags ADD VALUE without BEFORE or AFTER at baseline, and any ADD VALUE at strict.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "require-enum-value-ordering",
+            "in": "baseline"
+          },
+          {
+            "tool": "squawk",
+            "rule": "ban-add-enum-value",
+            "in": "strict"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-16",
+      "source": "PostgreSQL 18",
+      "location": "5.9 Row Security Policies",
+      "summary": "With row security on and no policy for the table, a default-deny policy applies: no rows are visible or can be modified. The table's owner usually isn't subject to it.",
+      "rationale": [
+        "confusion"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "Turning it on or off changes what every role sees at once, and a test run as the owner won't notice. squawk flags ENABLE, DISABLE, FORCE and NO FORCE ROW LEVEL SECURITY at strict.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "ban-alter-row-level-security",
+            "in": "strict"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-17",
+      "source": "PostgreSQL 18",
+      "location": "TRUNCATE, CASCADE",
+      "summary": "CASCADE truncates every table with a foreign key to the named ones, and every table those pull in.",
+      "rationale": [
+        "confusion"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags TRUNCATE ... CASCADE.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "ban-truncate-cascade",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-18",
+      "source": "PostgreSQL 18",
+      "location": "BEGIN, Description and Notes",
+      "summary": "Everything after BEGIN runs in one transaction until COMMIT or ROLLBACK. A BEGIN inside a transaction block only warns and changes nothing.",
+      "rationale": [
+        "confusion"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags a BEGIN with no COMMIT, and a BEGIN or COMMIT repeated inside a transaction.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "ban-uncommitted-transaction",
+            "in": "baseline"
+          },
+          {
+            "tool": "squawk",
+            "rule": "transaction-nesting",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-19",
+      "source": "PostgreSQL 18",
+      "location": "4.1.1 Identifiers and Key Words",
+      "summary": "Postgres uses at most 63 bytes of an identifier and truncates the rest.",
+      "rationale": [
+        "confusion"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags an identifier over 63 bytes.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "identifier-too-long",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-20",
+      "source": "PostgreSQL 18",
+      "location": "8.1.1 Integer Types, Table 8.2",
+      "summary": "integer tops out at 2,147,483,647 and smallint at 32,767.",
+      "rationale": [
+        "env"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags int and smallint columns. It can't tell a column that grows from one that doesn't.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "prefer-bigint-over-int",
+            "in": "baseline"
+          },
+          {
+            "tool": "squawk",
+            "rule": "prefer-bigint-over-smallint",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "PG-21",
+      "source": "PostgreSQL 18",
+      "location": "8.3 Character Types",
+      "summary": "character(n) is blank-padded and usually the slowest of the three character types. In most situations text or varchar should be used instead.",
+      "rationale": [
+        "confusion"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags char(n).",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "ban-char-field",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
+    },
+    {
+      "id": "PG-22",
+      "source": "PostgreSQL 18",
+      "location": "8.5.1.3 Time Stamps",
+      "summary": "In a timestamp without time zone, Postgres silently ignores any time zone in the input.",
+      "rationale": [
+        "confusion"
+      ],
+      "postgres": {
+        "applies": "yes",
+        "why": "squawk flags timestamp without time zone.",
+        "enforcedBy": [
+          {
+            "tool": "squawk",
+            "rule": "prefer-timestamp-tz",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
+      }
     }
   ],
   "notFromAStandard": {
-    "mission-adjacent/cognitive-complexity": "Campbell's Cognitive Complexity, with Sonar's default of 15. No safety standard defines it. It ships because plain cyclomatic complexity can't tell a flat run of defaults from real nesting, and the message says whose number it is."
+    "mission-adjacent/cognitive-complexity": "Campbell's Cognitive Complexity, with Sonar's default of 15. No safety standard defines it. It ships because plain cyclomatic complexity can't tell a flat run of defaults from real nesting, and the message says whose number it is.",
+    "squawk/adding-required-field": "squawk's default. A new NOT NULL column with no default fails on a table with rows, and old code's inserts fail once it's there. Postgres reports both, but no manual page says to avoid it.",
+    "squawk/ban-alter-identity": "Not in the manual. It's a deploy rule: code that's still running inserts the way it did before, and changing identity can make those inserts fail. squawk's default.",
+    "squawk/ban-drop-column": "Not in the manual. It's a deploy rule: code that's still running still reads the column, and the data doesn't come back. squawk's default.",
+    "squawk/ban-drop-constraint": "Not in the manual. It's a deploy rule: code that's still running may rely on the constraint, for example as an ON CONFLICT arbiter. squawk's default.",
+    "squawk/ban-drop-database": "Not in the manual. It's a deploy rule: code that's still running still uses it, and the data doesn't come back. squawk's default.",
+    "squawk/ban-drop-default": "Not in the manual. It's a deploy rule: code that's still running omits the column on insert and gets NULL or an error. squawk's default.",
+    "squawk/ban-drop-domain": "Not in the manual. It's a deploy rule: code that's still running still uses the domain. squawk's default.",
+    "squawk/ban-drop-extension": "Not in the manual. It's a deploy rule: code that's still running still calls what the extension provides. squawk's default.",
+    "squawk/ban-drop-function": "Not in the manual. It's a deploy rule: code that's still running still calls the function. squawk's default.",
+    "squawk/ban-drop-generated-expression": "Not in the manual. It's a deploy rule: code that's still running expects the column computed, and gets NULL instead. squawk's default.",
+    "squawk/ban-drop-not-null": "Not in the manual. It's a deploy rule: code that's still running doesn't expect NULL in the column. squawk's default.",
+    "squawk/ban-drop-schema": "Not in the manual. It's a deploy rule: code that's still running still uses the schema, and the data doesn't come back. squawk's default.",
+    "squawk/ban-drop-sequence": "Not in the manual. It's a deploy rule: code that's still running still uses the sequence. squawk's default.",
+    "squawk/ban-drop-table": "Not in the manual. It's a deploy rule: code that's still running still reads the table, and the data doesn't come back. squawk's default.",
+    "squawk/ban-drop-type": "Not in the manual. It's a deploy rule: code that's still running still uses the type. squawk's default.",
+    "squawk/ban-drop-view": "Not in the manual. It's a deploy rule: code that's still running still reads the view. squawk's default.",
+    "squawk/ban-duplicate-column-assignments": "squawk's default. Postgres rejects the statement at run time and squawk says so before it ships. I didn't find the error on the manual's UPDATE page.",
+    "squawk/ban-set-schema": "Not in the manual. It's a deploy rule: code that's still running uses the old schema-qualified name. squawk's default.",
+    "squawk/prefer-identity": "squawk's default. The manual calls serial \"merely a notational convenience\" but doesn't say to avoid it.",
+    "squawk/prefer-robust-stmts": "squawk's default. A migration that fails halfway can be rerun if each statement is guarded with IF EXISTS or IF NOT EXISTS. It fires on every ADD CONSTRAINT, since the DROP CONSTRAINT IF EXISTS guard trips ban-drop-constraint, so constraint adds need a squawk-ignore line.",
+    "squawk/prefer-text-field": "squawk's default. Its reason is the ACCESS EXCLUSIVE lock to change a varchar(n) length later. The manual says there's no speed reason to pick a limit, not that a limit is wrong.",
+    "squawk/renaming-column": "Not in the manual. It's a deploy rule: code that's still running uses the old name. squawk's default.",
+    "squawk/renaming-object": "Not in the manual. It's a deploy rule: code that's still running uses the old name. squawk's default.",
+    "squawk/renaming-table": "Not in the manual. It's a deploy rule: code that's still running uses the old name. squawk's default.",
+    "squawk/unused-ignore": "squawk's default. Flags a squawk-ignore comment that names a rule squawk doesn't have. Keeps the ignores honest."
   }
 }

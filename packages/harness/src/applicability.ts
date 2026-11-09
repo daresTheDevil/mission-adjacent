@@ -79,7 +79,10 @@ export interface Table {
   /** Source name to a link anyone can read. */
   readonly sources: Readonly<Record<string, string>>;
   readonly rows: readonly Row[];
-  /** Plugin rules no standard backs, and why they ship anyway. */
+  /**
+   * Rules no standard backs, and why they ship anyway. Plugin rules as
+   * `mission-adjacent/<rule>`, tool rules as `<tool>/<rule>`.
+   */
   readonly notFromAStandard: Readonly<Record<string, string>>;
 }
 
@@ -91,8 +94,19 @@ export type Configs = Readonly<Record<ConfigExport, ResolvedRules>>;
 /** Whether `rule` is on at `rigor` in one stack's shipped config. */
 export type ToolResolver = (tool: Tool, rule: string, rigor: Rigor) => boolean;
 
+/** What one stack's shipped config runs. */
+export interface StackResolver {
+  readonly isOn: ToolResolver;
+  /** Every rule strict runs, as `<tool>/<rule>`. Each needs a row or a reason it has none. */
+  readonly strict: readonly string[];
+}
+
 /** One per stack that has a config. A stack without one can't name tool rules yet. */
-export type Resolvers = Readonly<Partial<Record<OtherStack, ToolResolver>>>;
+export type Resolvers = Readonly<Partial<Record<OtherStack, StackResolver>>>;
+
+export function toolRuleId(tool: Tool, rule: string): string {
+  return `${tool}/${rule}`;
+}
 
 /** The stacks a row has a verdict for, in table order. */
 function verdicts(row: Row): [Stack, LanguageVerdict][] {
@@ -135,7 +149,13 @@ function typescriptProblems(
   return found;
 }
 
-function toolProblems(id: string, stack: OtherStack, verdict: LanguageVerdict, resolvers: Resolvers): string[] {
+function toolProblems(
+  id: string,
+  stack: OtherStack,
+  verdict: LanguageVerdict,
+  resolvers: Resolvers,
+  mentioned: Set<string>,
+): string[] {
   const found: string[] = [];
   for (const enforcement of verdict.enforcedBy) {
     if ('rung' in enforcement) {
@@ -149,10 +169,11 @@ function toolProblems(id: string, stack: OtherStack, verdict: LanguageVerdict, r
       found.push(`${id}: ${enforcement.tool} isn't a ${stack} tool`);
       continue;
     }
+    mentioned.add(toolRuleId(enforcement.tool, enforcement.rule));
     const resolver = resolvers[stack];
     if (resolver === undefined) {
       found.push(`${id}: ${stack} has no config to check against`);
-    } else if (!resolver(enforcement.tool, enforcement.rule, enforcement.in)) {
+    } else if (!resolver.isOn(enforcement.tool, enforcement.rule, enforcement.in)) {
       found.push(`${id}: ${enforcement.tool} ${enforcement.rule} isn't on in ${stack} ${enforcement.in}`);
     }
   }
@@ -180,17 +201,37 @@ export function problems(
       found.push(
         ...(stack === 'typescript'
           ? typescriptProblems(row.id, verdict, configs, mentioned)
-          : toolProblems(row.id, stack, verdict, resolvers)),
+          : toolProblems(row.id, stack, verdict, resolvers, mentioned)),
       );
     }
   }
-  for (const rule of pluginRules) {
-    const id = `mission-adjacent/${rule}`;
-    if (mentioned.has(id) && table.notFromAStandard[id] !== undefined) {
+  const shipped = [
+    ...pluginRules.map((rule) => `mission-adjacent/${rule}`),
+    ...Object.values(resolvers).flatMap((resolver) => resolver.strict),
+  ];
+  found.push(...coverageProblems(shipped, mentioned, table.notFromAStandard));
+  return found;
+}
+
+/** Every shipped rule has rows or a reason it has none, never both, and every reason names a shipped rule. */
+function coverageProblems(
+  shipped: readonly string[],
+  mentioned: Set<string>,
+  notFromAStandard: Table['notFromAStandard'],
+): string[] {
+  const found: string[] = [];
+  for (const id of shipped) {
+    const listed = notFromAStandard[id] !== undefined;
+    if (mentioned.has(id) && listed) {
       found.push(`${id} has rows and is also listed as not from a standard`);
     }
-    if (!mentioned.has(id) && table.notFromAStandard[id] === undefined) {
-      found.push(`mission-adjacent/${rule} isn't in any row`);
+    if (!mentioned.has(id) && !listed) {
+      found.push(`${id} isn't in any row`);
+    }
+  }
+  for (const id of Object.keys(notFromAStandard)) {
+    if (!shipped.includes(id)) {
+      found.push(`${id} is listed as not from a standard, but nothing here runs it`);
     }
   }
   return found;
@@ -243,7 +284,7 @@ export function render(table: Table): string {
     '',
     '<!-- Generated from applicability.json. Edit that, then run `pnpm --filter harness applicability`. -->',
     '',
-    'Each rule this project cites, what it says, whether it applies to each stack, and what in this repo enforces it there. A row gets one line per stack it has a verdict for. Every row was checked against the source text. The harness fails CI if a row names a rule that is off or missing, or if a plugin rule has no row.',
+    'Each rule this project cites, what it says, whether it applies to each stack, and what in this repo enforces it there. A row gets one line per stack it has a verdict for. Every row was checked against the source text. The harness fails CI if a row names a rule that is off or missing, or if a plugin rule or a rule a strict config runs has neither a row nor a reason it has none.',
     '',
     'Kind is why the rule exists: `runtime` (the engine gets it wrong or leaves it unspecified), `env` (depends on the engine or platform), `quality`, or `confusion` (people misread it). Check is `exact` when the enforcement proves the property, `proxy` when it catches the obvious cases and nothing else, and `none` when nothing enforces it.',
     '',

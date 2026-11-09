@@ -67,6 +67,6 @@ jobs:
         run: pnpm type-coverage
 
       # docs/applicability.md is generated, and every row is checked against the
-      # plugin and config it names.
+      # plugin, config or squawk rule it names. Needs squawk from pnpm install.
       - name: Applicability table
         run: pnpm --filter harness check:applicability

@@ -41,10 +41,44 @@ describe('problems', () => {
 
   it('asks the stack resolver whether a tool rule is on', () => {
     const onlyBanDrop: ToolResolver = (_tool, rule) => rule === 'ban-drop-column';
-    const resolvers = { postgres: onlyBanDrop };
+    const resolvers = { postgres: { isOn: onlyBanDrop, strict: [] } };
     expect(problems(table(row({ postgres: squawk('ban-drop-column') })), [], NO_CONFIGS, resolvers)).toEqual([]);
     expect(problems(table(row({ postgres: squawk('ban-char-field') })), [], NO_CONFIGS, resolvers)).toEqual([
       "X-1: squawk ban-char-field isn't on in postgres baseline",
+    ]);
+  });
+
+  describe('rules a stack runs at strict', () => {
+    const resolvers = { postgres: { isOn: () => true, strict: ['squawk/ban-drop-column'] } };
+
+    it('fails one that is in no row', () => {
+      expect(problems(table(), [], NO_CONFIGS, resolvers)).toEqual(["squawk/ban-drop-column isn't in any row"]);
+    });
+
+    it('passes one a row names', () => {
+      expect(problems(table(row({ postgres: squawk('ban-drop-column') })), [], NO_CONFIGS, resolvers)).toEqual([]);
+    });
+
+    it('passes one listed as not from a standard', () => {
+      const listed = { ...table(), notFromAStandard: { 'squawk/ban-drop-column': 'Mine.' } };
+      expect(problems(listed, [], NO_CONFIGS, resolvers)).toEqual([]);
+    });
+
+    it('fails one that has a row and is listed as not from a standard', () => {
+      const both = {
+        ...table(row({ postgres: squawk('ban-drop-column') })),
+        notFromAStandard: { 'squawk/ban-drop-column': 'Mine.' },
+      };
+      expect(problems(both, [], NO_CONFIGS, resolvers)).toEqual([
+        'squawk/ban-drop-column has rows and is also listed as not from a standard',
+      ]);
+    });
+  });
+
+  it('fails a not-from-a-standard entry nothing ships', () => {
+    const stale = { ...table(), notFromAStandard: { 'squawk/ban-drop-colum': 'Typo.' } };
+    expect(problems(stale, [], NO_CONFIGS, {})).toEqual([
+      "squawk/ban-drop-colum is listed as not from a standard, but nothing here runs it",
     ]);
   });
 
