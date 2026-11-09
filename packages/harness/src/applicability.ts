@@ -14,7 +14,14 @@ export type Applies = 'yes' | 'partial' | 'no';
  * depends on the platform, it's about code quality, or people misread the code.
  */
 export type Rationale = 'runtime' | 'env' | 'quality' | 'confusion';
-export type ConfigExport = 'spine' | 'default' | 'loud';
+export type CoreExport = 'spine' | 'default' | 'loud';
+/** An opt-in industry layer. Its TypeScript export is spread after the core ones. */
+export type Layer = 'gaming';
+export type ConfigExport = CoreExport | Layer;
+
+const CORE_EXPORTS: readonly CoreExport[] = ['spine', 'default', 'loud'];
+const LAYERS: readonly Layer[] = ['gaming'];
+const LAYER_NAMES: Record<Layer, string> = { gaming: 'Gaming' };
 
 export type Stack = 'typescript' | 'postgres' | 'go' | 'python';
 export type OtherStack = Exclude<Stack, 'typescript'>;
@@ -69,6 +76,8 @@ export interface Row {
   readonly location: string;
   readonly summary: string;
   readonly rationale: readonly Rationale[];
+  /** Set when the row only applies to repos installed with that layer. */
+  readonly layer?: Layer;
   readonly typescript?: LanguageVerdict;
   readonly postgres?: LanguageVerdict;
   readonly go?: LanguageVerdict;
@@ -89,7 +98,9 @@ export interface Table {
 /** Rule severities as ESLint resolves them for an ordinary `.ts` source file. */
 export type ResolvedRules = Readonly<Record<string, Linter.RuleEntry | undefined>>;
 
-export type Configs = Readonly<Record<ConfigExport, ResolvedRules>>;
+/** The core exports always exist. A layer's export is missing until it's built. */
+export type Configs = Readonly<Record<CoreExport, ResolvedRules>> &
+  Readonly<Partial<Record<Layer, ResolvedRules>>>;
 
 /** Whether `rule` is on at `rigor` in one stack's shipped config. */
 export type ToolResolver = (tool: Tool, rule: string, rigor: Rigor) => boolean;
@@ -122,12 +133,36 @@ export function isOn(rules: ResolvedRules, rule: string): boolean {
   return level !== undefined && level !== 'off' && level !== 0;
 }
 
+function isLayer(name: string): name is Layer {
+  return (LAYERS as readonly string[]).includes(name);
+}
+
+/** A rule claimed for a layer's export: only from that layer's rows, never one core already runs. */
+function layerProblems(row: Row, rule: string, layer: Layer, configs: Configs): string[] {
+  const found: string[] = [];
+  if (row.layer !== layer) {
+    found.push(`${row.id}: only a ${layer} row can name the ${layer} export`);
+  }
+  const core = CORE_EXPORTS.find((name) => isOn(configs[name], rule));
+  if (core !== undefined) {
+    found.push(`${row.id}: ${rule} is on in the ${core} export, so the ${layer} layer can't claim it`);
+  }
+  const config = configs[layer];
+  if (config === undefined) {
+    found.push(`${row.id}: there's no ${layer} export yet`);
+  } else if (!isOn(config, rule)) {
+    found.push(`${row.id}: ${rule} isn't on in the ${layer} export`);
+  }
+  return found;
+}
+
 function typescriptProblems(
-  id: string,
+  row: Row,
   verdict: LanguageVerdict,
   configs: Configs,
   mentioned: Set<string>,
 ): string[] {
+  const id = row.id;
   const found: string[] = [];
   for (const enforcement of verdict.enforcedBy) {
     if ('tool' in enforcement) {
@@ -138,10 +173,14 @@ function typescriptProblems(
       continue;
     }
     mentioned.add(enforcement.lint);
+    if (isLayer(enforcement.in)) {
+      found.push(...layerProblems(row, enforcement.lint, enforcement.in, configs));
+      continue;
+    }
     // The JSON isn't validated, so `in` can be any string.
     const config = configs[enforcement.in] as ResolvedRules | undefined;
     if (config === undefined) {
-      found.push(`${id}: "${enforcement.in}" isn't an export. Use spine, default or loud`);
+      found.push(`${id}: "${enforcement.in}" isn't an export. Use spine, default, loud or a layer`);
     } else if (!isOn(config, enforcement.lint)) {
       found.push(`${id}: ${enforcement.lint} isn't on in the ${enforcement.in} export`);
     }
@@ -193,6 +232,10 @@ export function problems(
     if (table.sources[row.source] === undefined) {
       found.push(`${row.id}: source "${row.source}" has no link in sources`);
     }
+    // Not validated either, so a misspelled layer gets here as a plain string.
+    if (row.layer !== undefined && !isLayer(row.layer)) {
+      found.push(`${row.id}: ${String(row.layer)} isn't a layer`);
+    }
     const stacks = verdicts(row);
     if (stacks.length === 0) {
       found.push(`${row.id}: names no stack`);
@@ -200,7 +243,7 @@ export function problems(
     for (const [stack, verdict] of stacks) {
       found.push(
         ...(stack === 'typescript'
-          ? typescriptProblems(row.id, verdict, configs, mentioned)
+          ? typescriptProblems(row, verdict, configs, mentioned)
           : toolProblems(row.id, stack, verdict, resolvers, mentioned)),
       );
     }
@@ -278,6 +321,19 @@ function renderRow(row: Row): string[] {
   return verdicts(row).map(([stack, verdict]) => renderVerdict(row, stack, verdict));
 }
 
+/** One table per source, in first-seen order. */
+function renderSources(table: Table, rows: readonly Row[], heading: string): string[] {
+  const sources = [...new Set(rows.map((row) => row.source))];
+  return sources.flatMap((source) => [
+    '',
+    `${heading} [${source}](${table.sources[source] ?? ''})`,
+    '',
+    '| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |',
+    '|---|---|---|---|---|---|---|---|',
+    ...rows.filter((row) => row.source === source).flatMap(renderRow),
+  ]);
+}
+
 export function render(table: Table): string {
   const lines = [
     '# Applicability',
@@ -290,15 +346,18 @@ export function render(table: Table): string {
     '',
     'The layout follows MISRA C:2025 Addendum 6 and MISRust, which do this for Rust. There are no MISRA rows, because the MISRA rule text is paid and this project only cites what anyone can read.',
   ];
-  const sources = [...new Set(table.rows.map((row) => row.source))];
-  for (const source of sources) {
+  lines.push(...renderSources(table, table.rows.filter((row) => row.layer === undefined), '##'));
+  for (const layer of LAYERS) {
+    const rows = table.rows.filter((row) => row.layer === layer);
+    if (rows.length === 0) {
+      continue;
+    }
     lines.push(
       '',
-      `## [${source}](${table.sources[source] ?? ''})`,
+      `## ${LAYER_NAMES[layer]} layer`,
       '',
-      '| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |',
-      '|---|---|---|---|---|---|---|---|',
-      ...table.rows.filter((row) => row.source === source).flatMap(renderRow),
+      `Opt-in. These rows apply to a repo installed with \`--layer ${layer}\`, on top of its rigor. A row that names a core rule is already on in every repo.`,
+      ...renderSources(table, rows, '###'),
     );
   }
   const unsourced = Object.entries(table.notFromAStandard);

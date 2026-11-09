@@ -102,6 +102,68 @@ The layout follows MISRA C:2025 Addendum 6 and MISRust, which do this for Rust. 
 | PG-21 | 8.3 Character Types | character(n) is blank-padded and usually the slowest of the three character types. In most situations text or varchar should be used instead. | confusion | Postgres | Yes. squawk flags char(n). | squawk `ban-char-field` (baseline) | exact |
 | PG-22 | 8.5.1.3 Time Stamps | In a timestamp without time zone, Postgres silently ignores any time zone in the input. | confusion | Postgres | Yes. squawk flags timestamp without time zone. | squawk `prefer-timestamp-tz` (baseline) | exact |
 
+## Gaming layer
+
+Opt-in. These rows apply to a repo installed with `--layer gaming`, on top of its rigor. A row that names a core rule is already on in every repo.
+
+### [GLI-19 v4.0](https://gaminglabs.com/wp-content/uploads/2026/11/GLI-19-v4.0-Standards-for-Interactive-Gaming-Systems.pdf)
+
+| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |
+|---|---|---|---|---|---|---|---|
+| RNG-1 | §5.3.1, p.38 | The RNG that decides game outcomes is cryptographically strong, or at least as unpredictable. | runtime | TypeScript | Yes. Math.random makes no promise about its algorithm. The gaming layer's no-weak-random will flag it. Until then, review: "Outcomes come from crypto.randomInt or crypto.getRandomValues, never Math.random or a seeded PRNG." | nothing | none |
+| RNG-1 | §5.3.1, p.38 | The RNG that decides game outcomes is cryptographically strong, or at least as unpredictable. | runtime | Postgres | Yes. The manual (18, §9.3) says random() is "not suitable for cryptographic applications". Review: "No outcome is drawn with random() in SQL." | nothing | none |
+| RNG-3 | §5.3.3(a), p.39 | Initial seeding uses an unpredictable entropy source. A timestamp alone isn't one. | runtime | TypeScript | Yes. With outcomes from the OS CSPRNG there is no seed to get wrong. Review, only for a hand-rolled generator: "The seed comes from the OS CSPRNG, not a timestamp or a constant, and two instances can't share one." | nothing | none |
+| RNG-5 | §5.2.1, p.36 | No undisclosed switches or parameters that could influence randomness or fair play. | quality | TypeScript | Yes. Review: "No env var, flag, header or config key reaches the RNG, the scaler or the paytable unless it's in the submitted documentation." | nothing | none |
+| RNG-5 | §5.2.1, p.36 | No undisclosed switches or parameters that could influence randomness or fair play. | quality | Postgres | Yes. Review: "No env var, flag, header or config key reaches the RNG, the scaler or the paytable unless it's in the submitted documentation." | nothing | none |
+| MONEY-4 | §6.7.1(f), p.61 | If fractional credits are rounded, the rounding is disclosed to the player. | confusion | TypeScript | Yes. Review: "Rounding mode and increment are named constants used by one function, and they match the player-facing rules." | nothing | none |
+| MONEY-4 | §6.7.1(f), p.61 | If fractional credits are rounded, the rounding is disclosed to the player. | confusion | Postgres | Yes. Review: "Rounding mode and increment are named constants used by one function, and they match the player-facing rules." | nothing | none |
+| LOG-1 | §2.6.6, p.20 | Each significant event or change records when, who did or authorized it, why, and the value before and after. | quality | TypeScript | Yes. Review: "The code that changes money or game config records who, why, and the before and after values, in the same transaction as the change." | nothing | none |
+| LOG-1 | §2.6.6, p.20 | Each significant event or change records when, who did or authorized it, why, and the value before and after. | quality | Postgres | Yes. Review: "Each table holding money or game config has a trigger writing old row, new row, actor and reason to an audit table the application role can't update or delete." | nothing | none |
+| LOG-3 | §2.2.1-2.2.2, p.10 | Time-stamp all transactions, games and configuration changes, with every component on one synchronized clock. | env | TypeScript | Yes. Review: "Timestamps come from the database or one server clock, never the client." | nothing | none |
+| LOG-3 | §2.2.1-2.2.2, p.10 | Time-stamp all transactions, games and configuration changes, with every component on one synchronized clock. | env | Postgres | Yes. Stored instants keep their offset (PG-22), and that rule already runs at baseline. Clock sync is ops. | squawk `prefer-timestamp-tz` (baseline) | proxy |
+
+### [25 CFR 547](https://www.ecfr.gov/current/title-25/chapter-III/subchapter-H/part-547)
+
+| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |
+|---|---|---|---|---|---|---|---|
+| RNG-2 | §547.14(f)(2), (4) | A scaler may discard values that don't map uniformly onto the range, but uses the first one that does. Bias is no worse than 1 in 50 million. | confusion | TypeScript | Yes. x % n on random bits is biased unless n divides the range. The gaming layer's no-modulo-bias will flag it, as a proxy. Until then, review: "Ranges come from crypto.randomInt, not % or Math.floor on random bytes." | nothing | none |
+| RNG-2 | §547.14(f)(2), (4) | A scaler may discard values that don't map uniformly onto the range, but uses the first one that does. Bias is no worse than 1 in 50 million. | confusion | Postgres | Yes. Review: "No game outcome is scaled in SQL." | nothing | none |
+| RNG-4 | §547.14(e)(1), (3), (5) | Software uses RNG output as soon as it's returned. Nothing discards or selects outputs, or adjusts outcomes by the history of prizes. | quality | TypeScript | Yes. Review: "Outside the scaler's rejection loop, nothing re-draws, skips or reorders RNG output, and nothing that picks an outcome reads hold, RTP or past payouts." | nothing | none |
+| RNG-4 | §547.14(e)(1), (3), (5) | Software uses RNG output as soon as it's returned. Nothing discards or selects outputs, or adjusts outcomes by the history of prizes. | quality | Postgres | Yes. Review: "Outside the scaler's rejection loop, nothing re-draws, skips or reorders RNG output, and nothing that picks an outcome reads hold, RTP or past payouts." | nothing | none |
+| MONEY-3 | §547.9(b)(3)-(5); §547.11(b)(6) | Accounting data updates in full when the event happens, every modification records who made it, and a transfer can't exceed the account's balance. | quality | Postgres | Yes. No squawk rule looks for a missing constraint. Review: "The wager debit, the outcome and the credit commit in one transaction, or the round is stored as pending and resolved later. Nothing updates a balance without a ledger row. Every balance column has a non-negative constraint in the schema." | nothing | none |
+
+### [GLI-11 v3.0](https://gaminglabs.com/wp-content/uploads/2018/09/GLI-11-Gaming-Devices-V3-0.pdf)
+
+| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |
+|---|---|---|---|---|---|---|---|
+| MONEY-1 | §5.4.1, p.90-91 | Meters count in credits equal to the denomination, or in currency with eight digits for dollars and two for cents. | runtime | TypeScript | Yes. No source says integers, but fixed units mean fixed point. A rule for this needs its own design. Review: "Meters and money are whole credits or cents, or a decimal type. No float arithmetic on them." | nothing | none |
+| MONEY-1 | §5.4.1, p.90-91 | Meters count in credits equal to the denomination, or in currency with eight digits for dollars and two for cents. | runtime | Postgres | Yes. No squawk rule flags real, double precision or money columns. Review: "Meters and money are whole credits or cents, or a decimal type. No float arithmetic on them." | nothing | none |
+| DATA-1 | §2.11.1-2.11.3, p.24 | Critical memory errors are detected before an outcome is shown, unrecoverable corruption stops play, and the error isn't cleared automatically. | quality | TypeScript | Yes. On a server this means fail closed. no-empty catches a swallowed error and must-use-result a dropped one. Neither proves a failed integrity check stops play. | `no-empty` (default)<br>`mission-adjacent/must-use-result` (default) | proxy |
+| DATA-1 | §2.11.1-2.11.3, p.24 | Critical memory errors are detected before an outcome is shown, unrecoverable corruption stops play, and the error isn't cleared automatically. | quality | Postgres | Partly. Ops, not lint: data checksums on the cluster. | nothing | none |
+| DATA-2 | §4.15.1, p.72 | After an interruption, the game recovers to the state it was in right before. | quality | TypeScript | Yes. Review: "Game state is persisted before the outcome is shown, and a restart resumes or resolves every open round." | nothing | none |
+| DATA-2 | §4.15.1, p.72 | After an interruption, the game recovers to the state it was in right before. | quality | Postgres | Yes. Review: "Game state is persisted before the outcome is shown, and a restart resumes or resolves every open round." | nothing | none |
+
+### [NV TS1](https://gaming.nv.gov/siteassets/content/regs/technical-standard-1.pdf)
+
+| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |
+|---|---|---|---|---|---|---|---|
+| MONEY-2 | §1.800(1)(a), p.17 | Meters hold at least ten digits, up to 9,999,999,999. GLI-11 §5.4.1 adds that they roll over to zero at their maximum. | env | TypeScript | Yes. A number holds ten digits exactly, far under 2^53. Rollover is review: "Each meter wraps at its published modulus in one function, and every consumer computes deltas modulo the same value." | nothing | none |
+| MONEY-2 | §1.800(1)(a), p.17 | Meters hold at least ten digits, up to 9,999,999,999. GLI-11 §5.4.1 adds that they roll over to zero at their maximum. | env | Postgres | Yes. integer stops at 2,147,483,647 (PG-20). squawk's bigint rules already run at baseline, so the layer adds nothing. They can't tell a meter from any other int column. Rollover is review: "Each meter wraps at its published modulus in one function, and every consumer computes deltas modulo the same value." | squawk `prefer-bigint-over-int` (baseline)<br>squawk `prefer-bigint-over-smallint` (baseline) | proxy |
+
+### [Ontario RSIG](https://www.agco.ca/en/lottery-and-gaming/guides/registrars-standards-internet-gaming)
+
+| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |
+|---|---|---|---|---|---|---|---|
+| SHIP-1 | 5.61 | Development code shall not be present in the production environment. | quality | TypeScript | Yes. no-debugger catches the obvious leftover. Keeping test files and devDependencies out of production imports needs a dependency-cruiser rule, which isn't built. | `no-debugger` (default) | proxy |
+| SHIP-1 | 5.61 | Development code shall not be present in the production environment. | quality | Postgres | Yes. Review: "No seed or fixture migrations run in production." | nothing | none |
+
+### [NV TS6](https://gaming.nv.gov/uploadedFiles/gamingnvgov/content/Home/Features/TechnicalStandard6.pdf)
+
+| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |
+|---|---|---|---|---|---|---|---|
+| SHIP-2 | §6.140(1), p.6 | Software that determines win or loss lives on the server, not in player software. | env | TypeScript | Yes. A dependency-cruiser rule could stop client code importing outcome or RNG modules. Not built. Review: "Nothing in the client bundle draws or decides an outcome." | nothing | none |
+| LOG-2 | §6.170(3), p.7 | Logged data is unalterable, unless it goes to a separate logging device. | quality | Postgres | Yes. Review: "Audit and ledger tables are append-only: REVOKE UPDATE, DELETE from the application role." | nothing | none |
+
 ## Not from any standard
 
 - `mission-adjacent/cognitive-complexity`: Campbell's Cognitive Complexity, with Sonar's default of 15. No safety standard defines it. It ships because plain cyclomatic complexity can't tell a flat run of defaults from real nesting, and the message says whose number it is.

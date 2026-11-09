@@ -43,6 +43,11 @@ pnpm --filter harness check:applicability  # fail if it's out of date or wrong
 match it, if a row names a rule that's off in the export it claims, or if a
 plugin rule has no row and isn't listed as not from a standard.
 
+A row with `"layer": "gaming"` belongs to that opt-in layer and renders under its
+own heading. It can point at a core rule, which says every repo already has it.
+It can't claim a rule for the `gaming` export that a core export already runs, or
+name that export before it exists.
+
 Postgres rows are checked by running squawk: a row's rule has to fire on its own
 bad sample under the config for the rigor the row claims. Every rule that fires
 under strict needs a row, or a `squawk/<rule>` entry under not from a standard.

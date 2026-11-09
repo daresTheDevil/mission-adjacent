@@ -82,6 +82,49 @@ describe('problems', () => {
     ]);
   });
 
+  describe('layers', () => {
+    const lint = (rule: string, where: 'default' | 'gaming'): LanguageVerdict => ({
+      ...reviewOnly,
+      enforcedBy: [{ lint: rule, in: where }],
+    });
+    const gaming = (verdict: LanguageVerdict): Row => ({ ...row({ typescript: verdict }), layer: 'gaming' });
+    const withGaming: Configs = { ...NO_CONFIGS, gaming: { 'mission-adjacent/no-weak-random': 'error' } };
+
+    it('fails a layer it does not know', () => {
+      const poker = { ...row({ typescript: reviewOnly }), layer: 'poker' } as unknown as Row;
+      expect(problems(table(poker), [], NO_CONFIGS, {})).toEqual(["X-1: poker isn't a layer"]);
+    });
+
+    it('passes a gaming rule that is on only in the gaming export', () => {
+      const ok = gaming(lint('mission-adjacent/no-weak-random', 'gaming'));
+      expect(problems(table(ok), [], withGaming, {})).toEqual([]);
+    });
+
+    it('fails a gaming rule while there is no gaming export', () => {
+      const early = gaming(lint('mission-adjacent/no-weak-random', 'gaming'));
+      expect(problems(table(early), [], NO_CONFIGS, {})).toEqual(["X-1: there's no gaming export yet"]);
+    });
+
+    it('fails a gaming rule that a core export already runs', () => {
+      const leak = gaming(lint('eqeqeq', 'gaming'));
+      const configs: Configs = { ...NO_CONFIGS, gaming: { eqeqeq: 'error' } };
+      expect(problems(table(leak), [], configs, {})).toEqual([
+        "X-1: eqeqeq is on in the default export, so the gaming layer can't claim it",
+      ]);
+    });
+
+    it('fails the gaming export on a row outside the layer', () => {
+      const stray = row({ typescript: lint('mission-adjacent/no-weak-random', 'gaming') });
+      expect(problems(table(stray), [], withGaming, {})).toEqual([
+        'X-1: only a gaming row can name the gaming export',
+      ]);
+    });
+
+    it('lets a gaming row point at a rule core already runs', () => {
+      expect(problems(table(gaming(lint('eqeqeq', 'default'))), [], NO_CONFIGS, {})).toEqual([]);
+    });
+  });
+
   it('lets any stack name a lower rung', () => {
     const tested: LanguageVerdict = { ...reviewOnly, enforcedBy: [{ rung: 'review' }] };
     expect(problems(table(row({ python: tested })), [], NO_CONFIGS, {})).toEqual([]);
@@ -107,5 +150,15 @@ describe('render', () => {
     expect(body[0]).toContain('| TypeScript |');
     expect(body[1]).toContain('| Postgres |');
     expect(body[1]).toContain('squawk `ban-drop-column` (baseline)');
+  });
+
+  it('puts layer rows under their own heading, after the core ones', () => {
+    const core = { ...row({ typescript: reviewOnly }), id: 'CORE-1' };
+    const layered: Row = { ...row({ typescript: reviewOnly }), id: 'GAME-1', layer: 'gaming' };
+    const lines = render(table(layered, core)).split('\n');
+    const heading = lines.indexOf('## Gaming layer');
+    expect(heading).toBeGreaterThan(lines.findIndex((line) => line.startsWith('| CORE-1 ')));
+    expect(lines.findIndex((line) => line.startsWith('| GAME-1 '))).toBeGreaterThan(heading);
+    expect(lines.slice(heading)).toContain('### [Src](https://example.com)');
   });
 });

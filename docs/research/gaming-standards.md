@@ -145,7 +145,7 @@ No source says "store money as integers, not floats". They say what units meters
 
 | Stack | Check | Mapping |
 |---|---|---|
-| Postgres | proxy | squawk `prefer-bigint-over-int` ("Using 32 bit integer fields can result in hitting the max int limit") and `prefer-bigint-over-smallint`. A Postgres `integer` tops out at 2,147,483,647, which can't hold 9,999,999,999. The rule can't tell a meter from any other int column. |
+| Postgres | proxy | squawk `prefer-bigint-over-int` ("Using 32 bit integer fields can result in hitting the max int limit") and `prefer-bigint-over-smallint`. A Postgres `integer` tops out at 2,147,483,647, which can't hold 9,999,999,999. The rule can't tell a meter from any other int column. Both rules are on by default at squawk 2.70.0 and fire on `CREATE TABLE` and `ALTER TABLE ... ADD COLUMN`, so baseline already has them. |
 | Go | proxy | gosec `G115` flags integer conversions that can overflow. |
 | TypeScript | none | 10^10 is far below 2^53, so `number` holds a ten-digit meter exactly. The existing 2^53 baseline row covers the rest. |
 | Python | none | `int` doesn't overflow. |
@@ -294,7 +294,7 @@ Note for whoever wires squawk: its opt-in `ban-revoke` rule would fire on that e
 
 | Stack | Check | Mapping |
 |---|---|---|
-| Postgres | proxy | squawk `prefer-timestamptz`. Stored instants keep their offset. Says nothing about clock sync, which is ops. |
+| Postgres | proxy | squawk `prefer-timestamp-tz` (its docs page is `prefer-timestamptz`). On by default. Stored instants keep their offset. Says nothing about clock sync, which is ops. |
 | others | none | Review: "Timestamps come from the database or one server clock, never the client." |
 
 ### LOG-4. Retention
@@ -423,7 +423,6 @@ These bind New Jersey licensees only. Cite them as a second source for an idea t
 - The official New Jersey text on LexisNexis. Every NJ quote is from the Cornell LII mirror.
 - Malta MGA, Victoria and the Australia/New Zealand gaming machine standard, eCOGRA and ITF. Not checked.
 - NV Technical Standard 5 (kiosks). Not read. TS2 and TS4 are no longer listed.
-- I didn't test whether squawk's `prefer-bigint-over-int` fires on `ALTER TABLE ... ADD COLUMN` as well as `CREATE TABLE`. Its docs only show `CREATE TABLE`.
 - Every GLI and UK quote here is a sentence or two. GLI states no reuse terms, and the UK site says copying needs prior approval. Ontario allows "unsubstantial excerpts" with credit. Short quotes with a link are the most I'd put in a rule message.
 
 ## Answer
@@ -444,9 +443,9 @@ All of these bind only their own licensees: Class II tribal operations for 547, 
 
 Build first:
 
-1. RNG-1, ban the weak PRNG: `no-restricted-properties` on `Math.random`, gosec `G404`, Ruff `S311`. All existing rules, all proxies, cites GLI-19 §5.3.1, NV TS1 §1.400(2)(b) and 547.14(c)(1).
+1. RNG-1, ban the weak PRNG: a plugin rule, `no-weak-random`, rather than core `no-restricted-properties` on `Math.random`, since a repo's own setting for a shared core rule key replaces ours. Then gosec `G404` and Ruff `S311`. All proxies, cites GLI-19 §5.3.1, NV TS1 §1.400(2)(b) and 547.14(c)(1).
 2. RNG-2, modulo bias: a new rule per language pointing at `crypto.randomInt`, `crypto/rand.Int` and `secrets.randbelow`. Cites 547.14(f)(2) and (f)(4), and GLI-19 §5.2.3(a).
-3. MONEY-2, meter width: squawk `prefer-bigint-over-int`. Existing rule, proxy, cites 547.9(b)(1) and GLI-11 §5.4.1.
+3. MONEY-2, meter width: squawk `prefer-bigint-over-int`. Existing rule, proxy, cites 547.9(b)(1) and GLI-11 §5.4.1. Already on in squawk's defaults, so the gaming layer adds nothing for Postgres here.
 4. LOG-1, before/after audit trail: a review row now, and a `sqlc vet` rule against direct `UPDATE` or `DELETE` on ledger tables later. Six sources agree on it, and New Jersey adds that manual changes go only through an approved application.
 5. MONEY-1, no float money: new rules in every stack. The citation is a proxy too, since no source says "integer". Label the rule mine, with the meter-unit text as where the idea comes from.
 
