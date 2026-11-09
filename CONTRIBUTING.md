@@ -31,6 +31,7 @@ pnpm --filter harness check:applicability
 - Say where the idea comes from. A standard, with section and page, or say it's yours. If it's yours, add it to `notFromAStandard` in `docs/applicability.json` and say so in the rule's doc ([ADR 0008](docs/adr/0008-rules-that-cite-a-standard-and-rules-that-dont.md)).
 - If it can't prove what it checks, call it a proxy in the header and the doc.
 - Tests cover what it flags, what it lets through, and what it misses on purpose.
+- If it's in `spine`, add `samples/typescript/<rule>/bad.ts`, and a `good.ts` if there's a near miss worth keeping. `verify:exhibits` picks them up.
 - A doc in `packages/eslint-plugin-mission-adjacent/docs/rules/`. The idea first, then any code examples under `## TypeScript`.
 - After changing `docs/applicability.json`, run `pnpm --filter harness applicability` and commit the regenerated `docs/applicability.md`.
 
