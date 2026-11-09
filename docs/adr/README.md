@@ -19,3 +19,4 @@ holds the decision: `type-system`, `static-lint`, `property-test`,
 | [0008](0008-rules-that-cite-a-standard-and-rules-that-dont.md) | Rules that cite a standard and rules that don't, starting with complexity | static-lint, review |
 | [0009](0009-core-rules-the-config-turns-on.md) | Which core ESLint rules the config turns on | static-lint |
 | [0010](0010-every-stack-copied-in-with-a-rigor.md) | Every stack I ship, copied into each repo with a rigor | review (scope), static-lint |
+| [0011](0011-industry-rules-go-in-opt-in-layers.md) | Industry rules go in opt-in layers, separate from rigor | static-lint, review (what earns a layer) |
