@@ -79,7 +79,7 @@ install it under another name, like `"@typescript/native": "npm:typescript@^7.0.
 
 ## Usage
 
-Flat config (`eslint.config.js`). Three exports.
+Flat config (`eslint.config.js`). Five exports.
 
 The default is ESLint's recommended rules, `typescript-eslint`'s
 `strict-type-checked`, a short list of core rules, `switch-exhaustiveness-check`
@@ -111,6 +111,28 @@ export default spine;
 `loud` is stricter rules, like `no-magic-numbers` and
 `strict-boolean-expressions`, that will report thousands of things on old code.
 Spread it after the default.
+
+The default only touches JavaScript and TypeScript files. `vue` gives `.vue`
+files the same rules and leaves the parser to your Vue setup. It needs
+`vue-eslint-parser` 10.4.0 or later. Older ones report every binding only the
+template reads.
+
+`untyped` turns off every rule that needs types. Use it on files no tsconfig
+includes, or the type-aware rules crash on them. It has no `files` of its own:
+
+```js
+import { defineConfig } from 'eslint/config';
+import missionAdjacent, { untyped, vue } from 'eslint-config-mission-adjacent';
+
+export default defineConfig(
+  missionAdjacent,
+  vue,
+  { languageOptions: { parserOptions: { projectService: true } } },
+  { files: ['tests/**', 'scripts/**'], extends: [untyped] },
+);
+```
+
+Put your own rule overrides after all of it. Whatever comes last wins.
 On code that already exists, read [`docs/adopting.md`](docs/adopting.md) first.
 It covers freezing what's there with bulk suppressions and stopping the count
 from growing.
