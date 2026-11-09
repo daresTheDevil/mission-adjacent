@@ -34,7 +34,9 @@ pnpm -C "$plugin_dir" pack --pack-destination "$out" >/dev/null
 pnpm -C "$config_dir" pack --pack-destination "$out" >/dev/null
 plugin=eslint-plugin-mission-adjacent-$version.tgz
 config=eslint-config-mission-adjacent-$version.tgz
-[ -f "$out/$plugin" ] && [ -f "$out/$config" ] || die "pnpm pack didn't write $plugin and $config"
+if [ ! -f "$out/$plugin" ] || [ ! -f "$out/$config" ]; then
+  die "pnpm pack didn't write $plugin and $config"
+fi
 
 # The versions the config was tested with, so the target resolves the same ones.
 ts_eslint=$(node -p "require('$config_dir/node_modules/typescript-eslint/package.json').version")
