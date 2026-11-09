@@ -32,6 +32,20 @@ baseline it has to fire too, unless strict's `included_rules` adds that rule, in
 which case it must not. A good sample has to leave strict silent. Same folder
 rules as above. squawk is pinned at 2.70.0 in this package.
 
+## `test:install`
+
+```sh
+pnpm --filter harness test:install
+```
+
+Builds a release folder with `scripts/build-release.sh` and runs
+`scripts/install.sh --from` it into scratch git repos: new repos at both rigors,
+a rerun that keeps a hand-set rigor, an existing repo whose violations get
+frozen, and every failure path, each checked to leave the repo as it was. Runs
+`pnpm install` in each, so it needs the network. `pnpm test` leaves it out.
+
+It doesn't cover the real `gh release download`. A stub `gh` only fails.
+
 ## `check:applicability` and `applicability`
 
 ```sh

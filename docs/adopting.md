@@ -1,8 +1,103 @@
-# Adopting this on code that already exists
+# Adopting this
 
 Turn the default config on in a real repo and it will report hundreds of things. Don't lower the bar to make that go away. Freeze what's there, stop it growing, and work it down.
 
-This uses ESLint's bulk suppressions (ESLint 9.24 or later).
+## Install
+
+`install.sh` copies one tagged release into your repo. Run it from the repo root with a clean working tree, so the install is one diff you can read:
+
+```sh
+gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern install.sh
+bash install.sh v0.1.0 --rigor baseline
+rm install.sh
+```
+
+`--rigor` is `baseline` or `strict`, and the first install needs it. Strict adds `loud` for TypeScript and two opt-in squawk bans for Postgres. There's no default. Pick one.
+
+It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs pnpm 10 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
+
+What it writes:
+
+| Path | What |
+|---|---|
+| `vendor/mission-adjacent/STAMP` | `mission-adjacent <tag> <rigor>`. The record of what's installed. |
+| `vendor/mission-adjacent/*.tgz` | The plugin and config, packed. Not on npm, so they live here. |
+| `mission-adjacent.eslint.mjs` | The config for your rigor, with `projectService` on. |
+| `.squawk.toml` | The Postgres config for your rigor. |
+| `package.json` | Dev dependencies on the two tarballs, and `squawk-cli` pinned. |
+| `pnpm-workspace.yaml` | Overrides: the plugin points at its tarball, and `typescript-eslint` is pinned to the version the config was tested with. Without that pin, a framework's own copy loads as a second instance of the plugin and ESLint refuses to start. |
+
+Every copied text file starts with the stamp. Don't edit them. A rerun replaces them.
+
+Without a `package.json` it only copies `.squawk.toml` and the stamp, and you install squawk yourself.
+
+If anything fails, it says why and puts the repo back. A failure before it starts writing changes nothing at all.
+
+## Wire it in
+
+The installer never touches your ESLint config. Import the generated file once, before your own overrides, since whatever comes last wins:
+
+```js
+// eslint.config.mjs
+import missionAdjacent from './mission-adjacent.eslint.mjs';
+
+export default [
+  ...missionAdjacent,
+  // your own overrides
+];
+```
+
+In a Nuxt app, pass it to `withNuxt()`, so the `.override()` calls you already chain on still win. `vue` gives `.vue` files the same rules, and `untyped` keeps the type-aware rules off files no tsconfig includes:
+
+```js
+// eslint.config.mjs
+import { defineConfig } from 'eslint/config';
+import { untyped, vue } from 'eslint-config-mission-adjacent';
+import withNuxt from './.nuxt/eslint.config.mjs';
+import missionAdjacent from './mission-adjacent.eslint.mjs';
+
+export default withNuxt(
+  defineConfig(missionAdjacent, vue, {
+    files: ['tests/**', 'scripts/**', '*.config.*'],
+    extends: [untyped],
+  }),
+);
+```
+
+`vue` needs `vue-eslint-parser` 10.4.0 or later. Older ones report every binding that only the template reads.
+
+Commit that, then run the installer again. Once your ESLint config imports `mission-adjacent.eslint.mjs`, the installer runs steps 1 and 2 below for you and checks that `eslint .` passes afterwards.
+
+## Updating and changing rigor
+
+Rerun with a new tag to update. The rigor comes from the stamp, so `--rigor` is only needed to change it. Editing the rigor in `vendor/mission-adjacent/STAMP` and rerunning does the same thing. A rerun with the same tag and rigor changes nothing.
+
+An update can bring new rules. If your ESLint config is wired in, the rerun freezes what they find, same as the first time.
+
+## Postgres
+
+squawk reads `.squawk.toml` from the repo root. Neither config sets a Postgres version, and a rerun would replace one if you did, so pass it on the command line:
+
+```sh
+pnpm exec squawk --pg-version=17 migrations/*.sql
+```
+
+Some rules depend on it. `prefer-repack` only fires from 19.
+
+Adding a constraint always trips one rule. `prefer-robust-stmts` wants every statement safe to rerun, and `ADD CONSTRAINT` has no `IF NOT EXISTS`. The usual guard, `DROP CONSTRAINT IF EXISTS` first, trips `ban-drop-constraint`. Keep both rules on and mark the add:
+
+```sql
+SET lock_timeout = '2s';
+SET statement_timeout = '5s';
+-- squawk-ignore prefer-robust-stmts
+ALTER TABLE invoice ADD CONSTRAINT invoice_total_check CHECK (total >= 0) NOT VALID;
+```
+
+That file is silent under strict. Every exception shows in the migration it's in. The timeout values are mine. Why each rule is there, and which ones squawk's defaults add without a source behind them, is in [research/postgres.md](research/postgres.md).
+
+## Freezing by hand
+
+This uses ESLint's bulk suppressions (ESLint 9.24 or later). The installer does steps 1 and 2. They're here for when you want to run them yourself, and for `loud`.
 
 ## 1. Fix what fixes itself
 

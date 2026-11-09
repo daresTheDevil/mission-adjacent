@@ -70,3 +70,10 @@ jobs:
       # plugin, config or squawk rule it names. Needs squawk from pnpm install.
       - name: Applicability table
         run: pnpm --filter harness check:applicability
+
+      # Builds a release folder and installs it into scratch repos, including
+      # the failure paths. Needs the network for pnpm install.
+      - name: Installer
+        run: |
+          shellcheck scripts/install.sh scripts/build-release.sh
+          pnpm --filter harness test:install
