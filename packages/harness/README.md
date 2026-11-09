@@ -10,9 +10,14 @@ pnpm --filter harness verify:exhibits
 ```
 
 Lints each sample twice: once with `js.configs.recommended`, once with `spine`.
-Each sample has to pass the first clean, and the second has to fire the rule it
-names, or stay quiet if it names none. Exits 1 if any sample doesn't. The samples
-are inline in the script for now.
+Each sample has to pass the first clean. Under the second, a bad sample has to
+fire its folder's rule and a good one has to stay quiet. Exits 1 if any sample
+doesn't.
+
+The samples live at the repo root in `samples/typescript/<rule>/`, with the rule
+named without its `mission-adjacent/` prefix. Every rule folder needs a `bad.ts`.
+`good.ts` is optional. Anything else in there fails the run, so a misnamed file
+can't be skipped quietly. A new folder is picked up on the next run.
 
 ## `check:applicability` and `applicability`
 

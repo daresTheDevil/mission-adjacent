@@ -1,19 +1,28 @@
 /**
  * verify-exhibits
  *
- * Lints each sample twice: once with `js.configs.recommended`, the baseline
- * everyone already runs, and once with `spine`. A sample passes when the
- * baseline is silent and the spine fires the rule the sample names, or stays
- * silent if it names none. Exits 1 if any sample doesn't, so the day a rule
- * stops firing, CI goes red.
- *
- * The samples are inline below. Real exhibit files don't exist yet.
+ * Lints each sample in `samples/typescript/<rule>/{bad,good}.ts` twice: once
+ * with `js.configs.recommended`, the baseline everyone already runs, and once
+ * with `spine`. Every sample has to pass the baseline clean. A bad sample has to
+ * fire its folder's rule, a good one has to leave the spine silent. Exits 1 if
+ * any sample doesn't, so the day a rule stops firing, CI goes red.
  */
+import { fileURLToPath } from 'node:url';
 import { Linter } from 'eslint';
 import js from '@eslint/js';
 // The config package ships no .d.ts. eslint-config-mission-adjacent.d.ts
 // declares it here.
 import { spine } from 'eslint-config-mission-adjacent';
+import { readSamples } from './samples.js';
+import type { Sample } from './samples.js';
+
+// Same depth from src/ and dist/, so this works built or under tsx.
+const SAMPLES_DIR = fileURLToPath(new URL('../../../samples/typescript', import.meta.url));
+const RULE_PREFIX = 'mission-adjacent/';
+
+// ESLint skips a .ts file no block names. The baseline keeps its default
+// parser, so a sample with TypeScript-only syntax fails it with a parse error.
+const BASELINE: Linter.Config[] = [{ files: ['**/*.ts'] }, js.configs.recommended as Linter.Config];
 
 /** What each config reported for one snippet. */
 interface VerifyResult {
@@ -29,13 +38,13 @@ interface VerifyResult {
  * Lint `code` with the baseline and with the spine. No I/O, no exit.
  *
  * @param code the source snippet to lint
+ * @param filename relative, since ESLint ignores files outside its cwd
  * @returns the message counts from each config and the rule IDs the spine fired
  */
-export function verifyExhibit(code: string): VerifyResult {
+export function verifyExhibit(code: string, filename: string): VerifyResult {
   const linter = new Linter();
-  // The spine only claims the files it names, so give the snippet a name.
-  const options = { filename: 'exhibit.js' };
-  const recommended = linter.verify(code, [js.configs.recommended as Linter.Config], options);
+  const options = { filename };
+  const recommended = linter.verify(code, BASELINE, options);
   const ours = linter.verify(code, spine, options);
 
   const oursRules: string[] = [];
@@ -52,99 +61,6 @@ export function verifyExhibit(code: string): VerifyResult {
   };
 }
 
-/** One sample and what the spine should do with it. */
-interface Sample {
-  /** Human label for the table. */
-  name: string;
-  /** The snippet to lint. Must pass `js.configs.recommended` clean (recommended:0). */
-  code: string;
-  /**
-   * The rule the spine should fire. `null` means both configs stay silent: a
-   * control that shows the spine doesn't fire on everything.
-   */
-  expect: string | null;
-}
-
-/**
- * Every `code` here has to lint clean under `js.configs.recommended`, no unused
- * vars and no undefined names, or the comparison means nothing.
- */
-const SAMPLES: Sample[] = [
-  {
-    // Money math with no checks on its inputs. The baseline is fine with it.
-    name: 'payout calc, no asserts',
-    code: [
-      'export function applyPayout(bet, multiplier) {',
-      '  const gross = bet * multiplier;',
-      '  const net = gross - gross * 0.05;',
-      '  return Math.round(net);',
-      '}',
-      '',
-    ].join('\n'),
-    expect: 'mission-adjacent/require-assertion-density',
-  },
-  {
-    // Control. Too small to need assertions, so both configs stay silent.
-    name: 'trivial accessor (control)',
-    code: ['export function identity(x) {', '  return x;', '}', ''].join('\n'),
-    expect: null,
-  },
-  {
-    // Control. A for-of over a list ends when the list does. The two asserts
-    // keep assertion density quiet, so this tests the loop alone: bounded-loops
-    // only flags loops that are infinite on their face.
-    name: 'bounded for-of over fixed list (control)',
-    code: [
-      '/* global assert */',
-      'export function sumSelected(row, props) {',
-      '  assert(row !== null);',
-      '  assert(Array.isArray(props));',
-      '  let total = 0;',
-      '  for (const prop of props) {',
-      '    total += Number(row[prop]);',
-      '  }',
-      '  return total;',
-      '}',
-      '',
-    ].join('\n'),
-    expect: null,
-  },
-  {
-    // A poll loop with no way out. The baseline's no-constant-condition lets
-    // while (true) through by default. The asserts keep assertion density quiet.
-    name: 'while(true) poll, no escape',
-    code: [
-      '/* global assert, handle */',
-      'export function drain(queue) {',
-      '  assert(queue !== null);',
-      '  assert(typeof queue.pop === "function");',
-      '  while (true) {',
-      '    const job = queue.pop();',
-      '    handle(job);',
-      '  }',
-      '}',
-      '',
-    ].join('\n'),
-    expect: 'mission-adjacent/bounded-loops',
-  },
-  {
-    // A tree walk with no base case. Assertion density fires here too, so the
-    // check is that no-unbounded-recursion is among the rules, not the only one.
-    name: 'tree walk, no base case',
-    code: [
-      '/* global assert */',
-      'export function walk(node) {',
-      '  assert(node !== null);',
-      '  const left = walk(node.left);',
-      '  const right = walk(node.right);',
-      '  return left + right;',
-      '}',
-      '',
-    ].join('\n'),
-    expect: 'mission-adjacent/no-unbounded-recursion',
-  },
-];
-
 /** A sample with its result. */
 interface CheckedSample extends Sample {
   result: VerifyResult;
@@ -152,12 +68,12 @@ interface CheckedSample extends Sample {
 }
 
 function evaluate(sample: Sample): CheckedSample {
-  const result = verifyExhibit(sample.code);
+  const result = verifyExhibit(sample.code, sample.path);
   const recommendedSilent = result.recommendedCount === 0;
   const oursMatches =
-    sample.expect === null
+    sample.kind === 'good'
       ? result.oursCount === 0
-      : result.oursRules.includes(sample.expect);
+      : result.oursRules.includes(`${RULE_PREFIX}${sample.rule}`);
   return { ...sample, result, pass: recommendedSilent && oursMatches };
 }
 
@@ -165,7 +81,7 @@ function evaluate(sample: Sample): CheckedSample {
 function renderTable(rows: CheckedSample[]): string[] {
   const header = ['sample', 'recommended', 'ours', 'fired', 'result'];
   const body = rows.map((row) => [
-    row.name,
+    row.path,
     String(row.result.recommendedCount),
     String(row.result.oursCount),
     row.result.oursRules.join(', ') || '-',
@@ -183,7 +99,7 @@ function renderTable(rows: CheckedSample[]): string[] {
 
 /** Print the table. Exit 1 if any sample failed. */
 function main(): void {
-  const rows = SAMPLES.map(evaluate);
+  const rows = readSamples(SAMPLES_DIR, '.ts').map(evaluate);
   for (const line of renderTable(rows)) {
     console.log(line);
   }
