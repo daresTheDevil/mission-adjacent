@@ -7,8 +7,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
-ESLint rules and a config that push TypeScript as close to safety-critical coding
-standards as the tooling allows.
+Lint configs that push TypeScript and Postgres migrations as close to
+safety-critical coding standards as the tooling allows. ESLint rules and a config
+for TypeScript, squawk configs for Postgres. Go and Python come later.
 
 Near mission-critical, and not claiming to be it. The rules that fly Mars
 landers, minus the part where it has to land.
@@ -36,7 +37,7 @@ tool here can decide:
 | Rung | Who decides | Same answer every run? |
 |---|---|---|
 | Type system | `tsc` | yes, and it's a proof |
-| Lint | ESLint | yes |
+| Lint | ESLint, squawk for SQL | yes |
 | Property tests | fast-check and Vitest | yes, if you pin the seed |
 | Static analysis | dependency-cruiser | yes |
 | Review | a person | no |
@@ -48,19 +49,53 @@ Those are labeled proxies, everywhere they appear.
 doesn't have. A couple exist elsewhere in other forms, and each rule's doc says
 where. The config layers them on `typescript-eslint`'s strictest preset.
 
+For Postgres, squawk already has the rules. What this repo adds is the choice of
+which ones run, and a row tying each one to the PostgreSQL manual or saying it's
+squawk's own call.
+
 The reasoning is in [`docs/design.md`](docs/design.md). The decisions, with what
 I rejected, are in [`docs/adr/`](docs/adr/).
 
+## Stacks and rigor
+
+Every stack ships two configs, and each repo picks one
+([ADR 0010](docs/adr/0010-every-stack-copied-in-with-a-rigor.md)):
+
+| Stack | baseline | strict |
+|---|---|---|
+| TypeScript | `default`: the plugin, `strict-type-checked` and a short list of core rules | `default` plus `loud` |
+| Postgres | squawk's defaults, 51 rules | adds `ban-add-enum-value` and `ban-alter-row-level-security` |
+| Go | not built | not built |
+| Python | not built | not built |
+
+Baseline is meant to stay quiet on new code. Strict is for code other people
+depend on. Either way, what's already there gets frozen, not fixed.
+
 ## Install
 
-Not on npm yet. Everything below is how it will work once it is.
+`scripts/install.sh` copies one tagged release into a repo: the packed plugin and
+config, a generated `mission-adjacent.eslint.mjs`, `.squawk.toml`, and a stamp
+with the tag and rigor. Nothing comes from npm.
 
 ```sh
-# once published:
-pnpm add -D eslint-config-mission-adjacent eslint typescript-eslint typescript
+gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern install.sh
+bash install.sh v0.1.0 --rigor baseline
+rm install.sh
 ```
 
-Needs `eslint` 9 or 10, `typescript` >=5.4.0 <6.1.0, Node 22 or later.
+No release is cut yet. v0.1.0 is next.
+
+It needs a clean git tree, `gh` logged in, and pnpm 10 or later if there's a
+`package.json`. npm, yarn and bun repos are refused. A repo without a
+`package.json` gets the Postgres config only. Rerun with a new tag to update. If
+anything fails, it puts the repo back.
+
+[`docs/adopting.md`](docs/adopting.md) has the rest: what each written file is,
+wiring it into a plain or Nuxt ESLint config, changing rigor, Postgres, and
+freezing existing code.
+
+The TypeScript config needs `eslint` 9 or 10, `typescript` >=5.4.0 <6.1.0, Node
+22 or later.
 
 TypeScript 7.0 has no compiler API, and typescript-eslint's parser needs one for
 every rule, typed or not. typescript-eslint
@@ -77,9 +112,10 @@ under the name `typescript`:
 That package's compiler is called `tsc6`. To keep TypeScript 7's `tsc` as well,
 install it under another name, like `"@typescript/native": "npm:typescript@^7.0.2"`.
 
-## Usage
+## The TypeScript config
 
-Flat config (`eslint.config.js`). Five exports.
+Flat config (`eslint.config.js`). Five exports. The installer's
+`mission-adjacent.eslint.mjs` is the first example below, plus `loud` at strict.
 
 The default is ESLint's recommended rules, `typescript-eslint`'s
 `strict-type-checked`, a short list of core rules, `switch-exhaustiveness-check`
@@ -172,14 +208,52 @@ Cognitive complexity isn't from any safety standard. The number is Sonar's, and
 the message says so. [ADR 0008](docs/adr/0008-rules-that-cite-a-standard-and-rules-that-dont.md)
 covers the split between rules that cite a standard and rules that don't.
 
+## Postgres
+
+[squawk](https://squawkhq.com/) 2.70.0, pinned exactly, run on migration files.
+The configs are in [`configs/postgres/`](configs/postgres/). Baseline is squawk's
+defaults. Strict adds two bans squawk leaves off: a new enum value reaches clients
+that don't know it, and an RLS change decides who sees which rows.
+
+Of the 53 rules strict runs, 28 rest on something the PostgreSQL 18 manual says,
+in 22 rows (PG-1 to PG-22). The other 25 are squawk's own call, mostly about
+deploys: code that's still running breaks when a migration drops or renames what
+it uses. Those are listed under "Not from any standard" with a reason each.
+[`docs/research/postgres.md`](docs/research/postgres.md) has the reading behind
+both lists.
+
+Pass the Postgres version on the command line, since some rules depend on it:
+
+```sh
+pnpm exec squawk --pg-version=17 migrations/*.sql
+```
+
+`sqlc vet` in strict is planned and not built.
+
+## Layers
+
+Some rules only matter in one industry. Those go in opt-in layers on top of the
+rigor, never in the core configs
+([ADR 0011](docs/adr/0011-industry-rules-go-in-opt-in-layers.md)).
+
+Gaming is the first. [`docs/applicability.md`](docs/applicability.md) has 16
+gaming rows under "Gaming layer": RNG, money arithmetic, what ships, data
+integrity and audit logs. Four of them point at rules every repo already runs. Most of the rest
+are review rows, with the wording a reviewer checks. The gaming export, a
+`no-weak-random` rule, `no-modulo-bias` and `install.sh --layer gaming` are not
+built yet.
+[`docs/research/gaming-standards.md`](docs/research/gaming-standards.md) says what
+each source requires and what it doesn't.
+
 ## Where the rules come from
 
-Every rule here traces to a safety-critical coding standard, or says it doesn't.
-I only draw on standards that are free to read, and I claim conformance to none
-of them.
+Every rule here traces to a safety-critical coding standard or the PostgreSQL
+manual, or says it doesn't. I only draw on sources that are free to read, and I
+claim conformance to none of them.
 [`docs/applicability.md`](docs/applicability.md) goes rule by rule: page number,
-whether it applies to TypeScript, and what here enforces it. CI fails if that
-table names a rule that's off.
+whether it applies to each stack, and what here enforces it. CI fails if that
+table names a rule that's off, or if a rule strict runs has neither a row nor a
+reason it has none. For Postgres it runs squawk on each rule's sample to check.
 
 - [Power of 10](https://spinroot.com/gerard/pdf/P10.pdf) (Holzmann, IEEE
   Computer 39(6), June 2006). Ten rules for safety-critical code from NASA/JPL's
@@ -205,6 +279,13 @@ table names a rule that's off.
 - [Cognitive Complexity](https://www.sonarsource.com/docs/CognitiveComplexity.pdf)
   (G. Ann Campbell, SonarSource). Not a safety standard. The method behind
   `cognitive-complexity`.
+- [PostgreSQL 18 manual](https://www.postgresql.org/docs/18/). The locks each
+  command takes and what it rewrites. The source for the Postgres rows.
+
+The gaming layer cites GLI-19 v4.0, GLI-11 v3.0, 25 CFR 547, Nevada Technical
+Standards 1 and 6, and Ontario's Registrar's Standards for Internet Gaming. Those
+are product and operations standards, not coding standards, and they only apply
+to repos that opt in.
 
 The standards overlap because they copied each other. AUTOSAR calls itself an
 "add-on on MISRA", and JPL D-60411 names MISRA-C and Power of 10 as its two main
@@ -234,17 +315,43 @@ for review. The rungs above it exist to keep that pile small.
 
 ## Packages
 
-| Package | Published | What |
+| Package | Shipped | What |
 |---|---|---|
-| [`eslint-plugin-mission-adjacent`](packages/eslint-plugin-mission-adjacent) | yes, once it's on npm | the rules |
-| [`eslint-config-mission-adjacent`](packages/eslint-config-mission-adjacent) | yes, once it's on npm | the config |
-| `packages/harness` | never | this repo's own checks: the applicability table, the suppression-growth check, and sample code each rule should catch |
+| [`eslint-plugin-mission-adjacent`](packages/eslint-plugin-mission-adjacent) | packed into each release | the rules |
+| [`eslint-config-mission-adjacent`](packages/eslint-config-mission-adjacent) | packed into each release | the config |
+| [`packages/harness`](packages/harness) | never | this repo's own checks, below |
+
+Not on npm. The installer copies the tarballs in instead.
+
+The rest of the repo:
+
+- `configs/postgres/`: the two squawk configs.
+- `samples/<stack>/<rule>/`: a `bad` file each rule has to catch, and sometimes a
+  `good` one it has to leave alone. `typescript/` and `postgres/` so far.
+- `scripts/install.sh` and `scripts/install-edit.mjs`: the installer.
+  `scripts/build-release.sh <tag> <dir>` builds the folder a release uploads.
+- `docs/research/`: what I read for each stack and layer, with dates and page
+  numbers.
+
+The harness checks. CI runs all but the last. Details in
+[`packages/harness/README.md`](packages/harness/README.md):
+
+| Command | Checks |
+|---|---|
+| `verify:exhibits` | each TypeScript sample fires its rule, or stays quiet if it's good |
+| `verify:postgres` | each Postgres sample fires under the rigor it claims |
+| `check:applicability` | the table matches the JSON, every rule it names is on, every rule strict runs is covered |
+| `test:install` | the installer, end to end, in scratch repos. Needs the network, so `pnpm test` skips it |
+| `check:suppressions` | no file's suppression count went up. For target repos to copy |
 
 ## Not built yet
 
-`no-unbounded-collection-growth`: flag `Map.set`, `push` and
-`addEventListener` with nothing that evicts or removes. A proxy. After that, a
-property-test helper for the loop bounds `bounded-loops` can't see.
+- Go and Python configs.
+- `sqlc vet` in strict Postgres.
+- The gaming layer's rules and `--layer`.
+- `no-unbounded-collection-growth`: flag `Map.set`, `push` and
+  `addEventListener` with nothing that evicts or removes. A proxy. After that, a
+  property-test helper for the loop bounds `bounded-loops` can't see.
 
 ## License
 

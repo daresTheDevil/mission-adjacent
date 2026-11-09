@@ -2,7 +2,7 @@
   "name": "mission-adjacent-monorepo",
   "version": "0.0.0",
   "private": true,
-  "description": "ESLint rules, a flat config and a tsconfig preset that push TypeScript toward safety-critical coding standards. Not certified for safety-critical use.",
+  "description": "Lint configs that push TypeScript and Postgres migrations toward safety-critical coding standards: ESLint rules, a flat config and a tsconfig preset for TypeScript, squawk configs for Postgres. Not certified for safety-critical use.",
   "type": "module",
   "engines": {
     "node": ">=22",
