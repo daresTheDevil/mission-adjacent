@@ -10,5 +10,9 @@ declare module 'eslint-config-mission-adjacent' {
   export const spine: Linter.Config[];
   /** Rules that are right and will bury an existing codebase. */
   export const loud: Linter.Config[];
+  /** The default's rules for .vue files. Brings no parser. */
+  export const vue: Linter.Config[];
+  /** Every type-aware rule off, for files no tsconfig includes. No `files`. */
+  export const untyped: Linter.Config[];
   export default config;
 }

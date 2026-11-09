@@ -2,16 +2,23 @@
 /**
  * eslint-config-mission-adjacent
  *
- * Three exports.
+ * Five exports.
  *
  *   default  ESLint recommended, typescript-eslint strict-type-checked, a short
  *            list of core rules, and every mission-adjacent rule. Type-aware, so
- *            it needs `parserOptions.projectService` and a tsconfig.
+ *            it needs `parserOptions.projectService` and a tsconfig. Touches
+ *            JavaScript and TypeScript files only.
  *   spine    The five mission-adjacent rules that run on syntax alone. No
  *            tsconfig needed. Start here if type-aware lint isn't wired up yet.
  *   loud     Stricter rules that report thousands of things on old code. Spread it
  *            after the default and adopt it behind bulk suppressions. See
  *            docs/adopting.md.
+ *   vue      The default's rules for .vue files. Leaves the parser to whatever
+ *            Vue setup you already have. Needs vue-eslint-parser 10.4.0 or
+ *            later. Older ones can't see the template, so no-useless-assignment
+ *            flags every binding only the template reads.
+ *   untyped  Turns off every rule that needs types. For files no tsconfig
+ *            includes. Has no `files`, so wrap it in one that does.
  *
  * Not certified or validated for safety-critical use. See the README.
  */
@@ -30,6 +37,28 @@ const plugin = /** @type {import('eslint').ESLint.Plugin} */ (
 const SOURCE_FILES = ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
 const TS_FILES = ['**/*.{ts,tsx,mts,cts}'];
 const TEST_FILES = ['**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
+const VUE_FILES = ['**/*.vue'];
+
+/**
+ * Gives `files` to every block that sets a parser or rules and has none.
+ * Without it, typescript-eslint's parser lands on .vue and anything else the
+ * repo lints with its own parser.
+ *
+ * @param {string[]} files
+ * @param {import('eslint').Linter.Config[]} configs
+ * @returns {import('eslint').Linter.Config[]}
+ */
+function onlyIn(files, configs) {
+  return configs.map((config) => {
+    if (config.files !== undefined) {
+      return config;
+    }
+    if (config.languageOptions === undefined && config.rules === undefined) {
+      return config;
+    }
+    return { ...config, files };
+  });
+}
 
 export const spine = defineConfig(
   {
@@ -68,7 +97,7 @@ export const spine = defineConfig(
   },
 );
 
-export default defineConfig(
+const typeAware = onlyIn(SOURCE_FILES, defineConfig(
   // typescript-eslint's presets don't include this. Without it no-empty,
   // no-fallthrough and no-unreachable are all off.
   js.configs.recommended,
@@ -122,7 +151,47 @@ export default defineConfig(
       'max-lines-per-function': 'off',
     },
   },
+));
+
+export default typeAware;
+
+/**
+ * @param {import('eslint').Linter.Config} config
+ * @param {string[]} files
+ */
+function sameFiles(config, files) {
+  return JSON.stringify(config.files) === JSON.stringify(files);
+}
+
+// The test-file exceptions stay out. A .vue file is never a test.
+const codeRules = Object.assign(
+  {},
+  ...typeAware.filter((config) => !sameFiles(config, TEST_FILES)).map((config) => config.rules),
 );
+
+export const vue = defineConfig({
+  files: VUE_FILES,
+  plugins: {
+    'mission-adjacent': plugin,
+    '@typescript-eslint': tseslint.plugin,
+  },
+  languageOptions: { parserOptions: { extraFileExtensions: ['.vue'] } },
+  rules: codeRules,
+});
+
+/** @type {import('eslint').Linter.RulesRecord} */
+const typedPluginRules = {};
+for (const [name, rule] of Object.entries(missionAdjacent.rules)) {
+  if (rule.meta.docs?.requiresTypeChecking === true) {
+    typedPluginRules[`mission-adjacent/${name}`] = 'off';
+  }
+}
+
+// typescript-eslint's disableTypeChecked only knows its own rules. Ours would
+// still ask for types and crash.
+export const untyped = defineConfig(tseslint.configs.disableTypeChecked, {
+  rules: typedPluginRules,
+});
 
 export const loud = defineConfig({
   plugins: {

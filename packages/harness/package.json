@@ -22,9 +22,12 @@
     "@fast-check/vitest": "catalog:",
     "@types/node": "catalog:",
     "eslint": "catalog:",
+    "eslint-plugin-vue": "^10.12.0",
     "fast-check": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:",
+    "vue-eslint-parser": "^10.4.2"
   }
 }
