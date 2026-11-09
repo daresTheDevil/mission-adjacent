@@ -37,7 +37,8 @@ async function main(): Promise<number> {
     // `loud` alone names no files, so it only applies once something else claims .ts.
     loud: await resolve([...config, ...loud]),
   };
-  const found = problems(table, Object.keys(plugin.rules), configs);
+  // No other stack ships a config yet, so none can name a tool rule.
+  const found = problems(table, Object.keys(plugin.rules), configs, {});
   if (found.length > 0) {
     console.error('docs/applicability.json disagrees with the code:');
     for (const problem of found) {

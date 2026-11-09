@@ -1,6 +1,6 @@
 /**
- * The standards-to-TypeScript table: what each cited safety rule says, whether
- * it applies to TypeScript, and what in this repo enforces it.
+ * The standards table: what each cited rule says, whether it applies to each
+ * stack, and what in this repo enforces it there.
  *
  * `docs/applicability.json` is the source. This checks it against the real
  * plugin and config, so a row can't claim a rule that doesn't exist or isn't
@@ -16,10 +16,39 @@ export type Applies = 'yes' | 'partial' | 'no';
 export type Rationale = 'runtime' | 'env' | 'quality' | 'confusion';
 export type ConfigExport = 'spine' | 'default' | 'loud';
 
+export type Stack = 'typescript' | 'postgres' | 'go' | 'python';
+export type OtherStack = Exclude<Stack, 'typescript'>;
+export type Tool = 'squawk' | 'sqlc-vet' | 'golangci-lint' | 'ruff' | 'pyright';
+export type Rigor = 'baseline' | 'strict';
+
+const STACKS: readonly Stack[] = ['typescript', 'postgres', 'go', 'python'];
+
+const STACK_NAMES: Record<Stack, string> = {
+  typescript: 'TypeScript',
+  postgres: 'Postgres',
+  go: 'Go',
+  python: 'Python',
+};
+
+const TOOLS: Record<OtherStack, readonly Tool[]> = {
+  postgres: ['squawk', 'sqlc-vet'],
+  go: ['golangci-lint'],
+  python: ['ruff', 'pyright'],
+};
+
+/** A rule in another stack's tool, on at one rigor. */
+export interface ToolEnforcement {
+  readonly tool: Tool;
+  readonly rule: string;
+  readonly in: Rigor;
+  readonly note?: string;
+}
+
 export type Enforcement =
   | { readonly lint: string; readonly in: ConfigExport; readonly note?: string }
   | { readonly preset: string; readonly in: ConfigExport }
   | { readonly tsc: string }
+  | ToolEnforcement
   /** A rung below lint. Nothing in the config checks it. */
   | { readonly rung: 'property-test' | 'static-analysis' | 'review' };
 
@@ -40,7 +69,10 @@ export interface Row {
   readonly location: string;
   readonly summary: string;
   readonly rationale: readonly Rationale[];
-  readonly typescript: LanguageVerdict;
+  readonly typescript?: LanguageVerdict;
+  readonly postgres?: LanguageVerdict;
+  readonly go?: LanguageVerdict;
+  readonly python?: LanguageVerdict;
 }
 
 export interface Table {
@@ -56,32 +88,100 @@ export type ResolvedRules = Readonly<Record<string, Linter.RuleEntry | undefined
 
 export type Configs = Readonly<Record<ConfigExport, ResolvedRules>>;
 
+/** Whether `rule` is on at `rigor` in one stack's shipped config. */
+export type ToolResolver = (tool: Tool, rule: string, rigor: Rigor) => boolean;
+
+/** One per stack that has a config. A stack without one can't name tool rules yet. */
+export type Resolvers = Readonly<Partial<Record<OtherStack, ToolResolver>>>;
+
+/** The stacks a row has a verdict for, in table order. */
+function verdicts(row: Row): [Stack, LanguageVerdict][] {
+  return STACKS.flatMap((stack) => {
+    const verdict = row[stack];
+    return verdict === undefined ? [] : [[stack, verdict] as [Stack, LanguageVerdict]];
+  });
+}
+
 export function isOn(rules: ResolvedRules, rule: string): boolean {
   const setting = rules[rule];
   const level = Array.isArray(setting) ? setting[0] : setting;
   return level !== undefined && level !== 'off' && level !== 0;
 }
 
+function typescriptProblems(
+  id: string,
+  verdict: LanguageVerdict,
+  configs: Configs,
+  mentioned: Set<string>,
+): string[] {
+  const found: string[] = [];
+  for (const enforcement of verdict.enforcedBy) {
+    if ('tool' in enforcement) {
+      found.push(`${id}: ${enforcement.tool} isn't a typescript tool`);
+      continue;
+    }
+    if (!('lint' in enforcement)) {
+      continue;
+    }
+    mentioned.add(enforcement.lint);
+    // The JSON isn't validated, so `in` can be any string.
+    const config = configs[enforcement.in] as ResolvedRules | undefined;
+    if (config === undefined) {
+      found.push(`${id}: "${enforcement.in}" isn't an export. Use spine, default or loud`);
+    } else if (!isOn(config, enforcement.lint)) {
+      found.push(`${id}: ${enforcement.lint} isn't on in the ${enforcement.in} export`);
+    }
+  }
+  return found;
+}
+
+function toolProblems(id: string, stack: OtherStack, verdict: LanguageVerdict, resolvers: Resolvers): string[] {
+  const found: string[] = [];
+  for (const enforcement of verdict.enforcedBy) {
+    if ('rung' in enforcement) {
+      continue;
+    }
+    if (!('tool' in enforcement)) {
+      found.push(`${id}: ${stack} can only name a tool rule or a rung`);
+      continue;
+    }
+    if (!TOOLS[stack].includes(enforcement.tool)) {
+      found.push(`${id}: ${enforcement.tool} isn't a ${stack} tool`);
+      continue;
+    }
+    const resolver = resolvers[stack];
+    if (resolver === undefined) {
+      found.push(`${id}: ${stack} has no config to check against`);
+    } else if (!resolver(enforcement.tool, enforcement.rule, enforcement.in)) {
+      found.push(`${id}: ${enforcement.tool} ${enforcement.rule} isn't on in ${stack} ${enforcement.in}`);
+    }
+  }
+  return found;
+}
+
 /** Every way the table disagrees with the code. Empty means it's accurate. */
-export function problems(table: Table, pluginRules: readonly string[], configs: Configs): string[] {
+export function problems(
+  table: Table,
+  pluginRules: readonly string[],
+  configs: Configs,
+  resolvers: Resolvers,
+): string[] {
   const found: string[] = [];
   const mentioned = new Set<string>();
   for (const row of table.rows) {
     if (table.sources[row.source] === undefined) {
       found.push(`${row.id}: source "${row.source}" has no link in sources`);
     }
-    for (const enforcement of row.typescript.enforcedBy) {
-      if (!('lint' in enforcement)) {
-        continue;
-      }
-      mentioned.add(enforcement.lint);
-      // The JSON isn't validated, so `in` can be any string.
-      const config = configs[enforcement.in] as ResolvedRules | undefined;
-      if (config === undefined) {
-        found.push(`${row.id}: "${enforcement.in}" isn't an export. Use spine, default or loud`);
-      } else if (!isOn(config, enforcement.lint)) {
-        found.push(`${row.id}: ${enforcement.lint} isn't on in the ${enforcement.in} export`);
-      }
+    const stacks = verdicts(row);
+    if (stacks.length === 0) {
+      found.push(`${row.id}: names no stack`);
+    }
+    for (const [stack, verdict] of stacks) {
+      found.push(
+        ...(stack === 'typescript'
+          ? typescriptProblems(row.id, verdict, configs, mentioned)
+          : toolProblems(row.id, stack, verdict, resolvers)),
+      );
     }
   }
   for (const rule of pluginRules) {
@@ -107,6 +207,10 @@ function describe(enforcement: Enforcement): string {
   if ('tsc' in enforcement) {
     return `tsc: ${enforcement.tsc}`;
   }
+  if ('tool' in enforcement) {
+    const note = enforcement.note === undefined ? '' : `, ${enforcement.note}`;
+    return `${enforcement.tool} \`${enforcement.rule}\` (${enforcement.in}${note})`;
+  }
   return enforcement.rung;
 }
 
@@ -116,12 +220,21 @@ function cell(text: string): string {
 
 const APPLIES: Record<Applies, string> = { yes: 'Yes', partial: 'Partly', no: 'No' };
 
-function renderRow(row: Row): string {
-  const ts = row.typescript;
-  const unchecked = ts.enforcedBy.length === 0;
-  const enforced = unchecked ? 'nothing' : ts.enforcedBy.map(describe).join('<br>');
-  const check = unchecked ? 'none' : ts.proxy ? 'proxy' : 'exact';
-  return `| ${row.id} | ${cell(row.location)} | ${cell(row.summary)} | ${row.rationale.join(', ')} | ${APPLIES[ts.applies]}. ${cell(ts.why)} | ${cell(enforced)} | ${check} |`;
+function check(verdict: LanguageVerdict): string {
+  if (verdict.enforcedBy.length === 0) {
+    return 'none';
+  }
+  return verdict.proxy ? 'proxy' : 'exact';
+}
+
+function renderVerdict(row: Row, stack: Stack, verdict: LanguageVerdict): string {
+  const enforced =
+    verdict.enforcedBy.length === 0 ? 'nothing' : verdict.enforcedBy.map(describe).join('<br>');
+  return `| ${row.id} | ${cell(row.location)} | ${cell(row.summary)} | ${row.rationale.join(', ')} | ${STACK_NAMES[stack]} | ${APPLIES[verdict.applies]}. ${cell(verdict.why)} | ${cell(enforced)} | ${check(verdict)} |`;
+}
+
+function renderRow(row: Row): string[] {
+  return verdicts(row).map(([stack, verdict]) => renderVerdict(row, stack, verdict));
 }
 
 export function render(table: Table): string {
@@ -130,7 +243,7 @@ export function render(table: Table): string {
     '',
     '<!-- Generated from applicability.json. Edit that, then run `pnpm --filter harness applicability`. -->',
     '',
-    'Each rule this project cites, what it says, whether it applies to TypeScript, and what in this repo enforces it. Every row was checked against the source text. The harness fails CI if a row names a rule that is off or missing, or if a plugin rule has no row.',
+    'Each rule this project cites, what it says, whether it applies to each stack, and what in this repo enforces it there. A row gets one line per stack it has a verdict for. Every row was checked against the source text. The harness fails CI if a row names a rule that is off or missing, or if a plugin rule has no row.',
     '',
     'Kind is why the rule exists: `runtime` (the engine gets it wrong or leaves it unspecified), `env` (depends on the engine or platform), `quality`, or `confusion` (people misread it). Check is `exact` when the enforcement proves the property, `proxy` when it catches the obvious cases and nothing else, and `none` when nothing enforces it.',
     '',
@@ -142,9 +255,9 @@ export function render(table: Table): string {
       '',
       `## [${source}](${table.sources[source] ?? ''})`,
       '',
-      '| Rule | Where | What it says | Kind | Applies to TypeScript | Enforced by | Check |',
-      '|---|---|---|---|---|---|---|',
-      ...table.rows.filter((row) => row.source === source).map(renderRow),
+      '| Rule | Where | What it says | Kind | Stack | Applies | Enforced by | Check |',
+      '|---|---|---|---|---|---|---|---|',
+      ...table.rows.filter((row) => row.source === source).flatMap(renderRow),
     );
   }
   const unsourced = Object.entries(table.notFromAStandard);
