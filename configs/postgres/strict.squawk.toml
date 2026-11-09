@@ -1,0 +1,4 @@
+# mission-adjacent postgres strict
+# squawk's defaults plus two bans it leaves off. A new enum value reaches
+# clients that don't know it, and RLS changes decide who sees which rows.
+included_rules = ["ban-add-enum-value", "ban-alter-row-level-security"]

@@ -1,0 +1,1 @@
+ALTER TABLE ledger DETACH PARTITION ledger_2025;

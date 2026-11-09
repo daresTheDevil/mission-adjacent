@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS widget_name_that_runs_far_past_what_postgres_keeps_before_it_truncates (id bigint);

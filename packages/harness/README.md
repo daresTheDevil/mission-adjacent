@@ -19,6 +19,19 @@ named without its `mission-adjacent/` prefix. Every rule folder needs a `bad.ts`
 `good.ts` is optional. Anything else in there fails the run, so a misnamed file
 can't be skipped quietly. A new folder is picked up on the next run.
 
+## `verify:postgres`
+
+```sh
+pnpm --filter harness verify:postgres
+```
+
+Runs squawk on `samples/postgres/<rule>/{bad,good}.sql` with
+`configs/postgres/baseline.squawk.toml` and again with `strict.squawk.toml`, at
+`--pg-version=19`. A bad sample has to fire its rule under strict. Under
+baseline it has to fire too, unless strict's `included_rules` adds that rule, in
+which case it must not. A good sample has to leave strict silent. Same folder
+rules as above. squawk is pinned at 2.70.0 in this package.
+
 ## `check:applicability` and `applicability`
 
 ```sh

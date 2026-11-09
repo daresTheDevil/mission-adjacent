@@ -32,6 +32,7 @@ pnpm --filter harness check:applicability
 - If it can't prove what it checks, call it a proxy in the header and the doc.
 - Tests cover what it flags, what it lets through, and what it misses on purpose.
 - If it's in `spine`, add `samples/typescript/<rule>/bad.ts`, and a `good.ts` if there's a near miss worth keeping. `verify:exhibits` picks them up.
+- A squawk rule goes in `samples/postgres/<rule>/bad.sql`, named the way squawk names it. `verify:postgres` checks it against both configs.
 - A doc in `packages/eslint-plugin-mission-adjacent/docs/rules/`. The idea first, then any code examples under `## TypeScript`.
 - After changing `docs/applicability.json`, run `pnpm --filter harness applicability` and commit the regenerated `docs/applicability.md`.
 

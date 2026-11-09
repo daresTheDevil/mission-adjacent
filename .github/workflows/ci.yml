@@ -56,6 +56,12 @@ jobs:
       - name: Verify exhibits
         run: pnpm --filter harness verify:exhibits
 
+      # Prints the version first, so a missing platform binary fails here.
+      - name: Verify Postgres samples
+        run: |
+          pnpm --filter harness exec squawk --version
+          pnpm --filter harness verify:postgres
+
       # Floors from the first run. Raise them when the numbers go up.
       - name: Type coverage
         run: pnpm type-coverage
