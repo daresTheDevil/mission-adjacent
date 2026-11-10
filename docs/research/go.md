@@ -263,6 +263,8 @@ I tried their method 1 at v2.15.0:
 - It builds with the target's own Go, so the "lower than the targeted Go version" error can't happen. With a release binary it can, whenever a repo moves to a newer Go than the binary was built with.
 - It needs Go 1.26 or later to build.
 
+Correction, found while building the installer: `go tool` refuses any repo with a `vendor/` folder, has no `-mod` flag, and ignores `-mod` in `GOFLAGS` (seen). The command that shipped is `go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint`, same pin, same cache. [ADR 0012](../adr/0012-go-lint-delivery-and-freezing.md) has it.
+
 Recommendation: `go tool` with a dedicated modfile. It's against golangci-lint's advice, and I'd say so in an ADR. It's the same move as `squawk-cli` pinned in `package.json`: the ecosystem's lockfile pins it, and CI fetches it through the channel the repo already uses for its own dependencies. A Go build already needs a module proxy, and nothing else is added. It also grows into custom analyzers without changing delivery (section 6). Fallback for a repo that can reach GitHub and not a proxy: the release binary with a recorded sha256.
 
 What the installer would write into a Go repo:
