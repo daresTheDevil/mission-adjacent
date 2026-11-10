@@ -22,8 +22,8 @@ What it writes:
 
 | Path | What |
 |---|---|
-| `vendor/mission-adjacent/STAMP` | `mission-adjacent <tag> <rigor>`, plus `layers=gaming` if you asked for one. The record of what's installed. |
-| `vendor/mission-adjacent/*.tgz` | The plugin and config, packed. Not on npm, so they live here. |
+| `mission-adjacent/STAMP` | `mission-adjacent <tag> <rigor>`, plus `layers=gaming` if you asked for one. The record of what's installed. |
+| `mission-adjacent/*.tgz` | The plugin and config, packed. Not on npm, so they live here. |
 | `mission-adjacent.eslint.mjs` | The config for your rigor and layers, with `projectService` on. |
 | `.squawk.toml` | The Postgres config for your rigor. |
 | `package.json` | Dev dependencies on the two tarballs, and `squawk-cli` pinned. |
@@ -33,6 +33,8 @@ What it writes:
 Every copied text file starts with the stamp. Don't edit them. A rerun replaces them.
 
 Without a `package.json` it only copies `.squawk.toml` and the stamp, and you install squawk yourself.
+
+It refuses to write into a `mission-adjacent/` folder that has no stamp, since that one is yours.
 
 If `.gitignore` hides anything it would write, like `*.tgz` hiding the tarballs, it stops before writing and says which line to add. Otherwise the commit would leave the tarballs out and the next clean install would fail.
 
@@ -79,7 +81,9 @@ If `package.json` has a `typecheck` script, the installer runs it before and aft
 
 ## Updating, changing rigor and layers
 
-Rerun with a new tag to update. The rigor and layers come from the stamp, so `--rigor` and `--layer` are only needed to change them. Editing them in `vendor/mission-adjacent/STAMP` and rerunning does the same thing. Any `--layer` replaces the whole set, and `--layer none` drops them all. A rerun with the same tag, rigor and layers changes nothing.
+Rerun with a new tag to update. The rigor and layers come from the stamp, so `--rigor` and `--layer` are only needed to change them. Editing them in `mission-adjacent/STAMP` and rerunning does the same thing. Any `--layer` replaces the whole set, and `--layer none` drops them all. A rerun with the same tag, rigor and layers changes nothing.
+
+v0.2.1 and earlier wrote to `vendor/mission-adjacent/`. A Go module with dependencies treats any `vendor/` folder as its vendored copies, and the build fails. A rerun moves the install to `mission-adjacent/`, and deletes `vendor/` if nothing else is in it. If your `.gitignore` has `!vendor/mission-adjacent/*.tgz`, change it to `!mission-adjacent/*.tgz` first, or the rerun stops and asks for it.
 
 An update can bring new rules. If your ESLint config is wired in, the rerun freezes what they find, same as the first time.
 

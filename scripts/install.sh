@@ -3,8 +3,8 @@
 #
 #   install.sh <tag> [--rigor baseline|strict] [--layer <name>]... [--from <dir>]
 #
-# --rigor is required the first time. After that vendor/mission-adjacent/STAMP
-# is the record, and a rerun keeps whatever it says. --layer turns on an opt-in
+# --rigor is required the first time. After that mission-adjacent/STAMP is
+# the record, and a rerun keeps whatever it says. --layer turns on an opt-in
 # layer, like gaming. Give it again on a rerun to change the set, or --layer none
 # to drop them all. --from installs from a folder build-release.sh made instead
 # of downloading the release with gh.
@@ -13,8 +13,11 @@
 set -euo pipefail
 
 REPO=daresTheDevil/mission-adjacent
-VENDOR=vendor/mission-adjacent
-STAMP_FILE=$VENDOR/STAMP
+DIR=mission-adjacent
+STAMP_FILE=$DIR/STAMP
+# Where v0.2.1 and earlier wrote. Any vendor/ folder turns on Go's vendoring
+# and breaks the build, so a rerun moves out of it.
+OLD_DIR=vendor/mission-adjacent
 ESLINT_FILE=mission-adjacent.eslint.mjs
 
 die() {
@@ -97,11 +100,21 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) || die "run this from the root 
 [ -z "$(git status --porcelain)" ] ||
   die "the working tree has changes. Commit or stash them first, so the install is its own diff"
 
+if [ -e "$DIR" ] && [ ! -f "$STAMP_FILE" ]; then
+  die "$DIR/ is already there and has no STAMP, so it isn't from this installer. Move it and rerun"
+fi
+stamp_read=''
+if [ -f "$STAMP_FILE" ]; then
+  stamp_read=$STAMP_FILE
+elif [ -f "$OLD_DIR/STAMP" ]; then
+  stamp_read=$OLD_DIR/STAMP
+fi
+
 stamped_rigor=''
 stamped_layers=''
-if [ -f "$STAMP_FILE" ]; then
-  read -r stamped_name _stamped_tag stamped_rigor stamped_rest <"$STAMP_FILE" || true
-  [ "${stamped_name:-}" = mission-adjacent ] || die "$STAMP_FILE isn't a mission-adjacent stamp"
+if [ -n "$stamp_read" ]; then
+  read -r stamped_name _stamped_tag stamped_rigor stamped_rest <"$stamp_read" || true
+  [ "${stamped_name:-}" = mission-adjacent ] || die "$stamp_read isn't a mission-adjacent stamp"
   for field in ${stamped_rest:-}; do
     case $field in
       layers=*) stamped_layers=$(echo "${field#layers=}" | tr ',' ' ') ;;
@@ -110,11 +123,11 @@ if [ -f "$STAMP_FILE" ]; then
 fi
 
 if [ -z "$rigor" ]; then
-  [ -f "$STAMP_FILE" ] || die "the first install needs --rigor baseline or --rigor strict"
+  [ -n "$stamp_read" ] || die "the first install needs --rigor baseline or --rigor strict"
   rigor=$stamped_rigor
   case $rigor in
     baseline | strict) ;;
-    *) die "$STAMP_FILE names rigor '$rigor'. Use baseline or strict, or pass --rigor" ;;
+    *) die "$stamp_read names rigor '$rigor'. Use baseline or strict, or pass --rigor" ;;
   esac
 fi
 
@@ -194,14 +207,14 @@ check_not_ignored() {
   hit=$(git check-ignore -v -- "$path") || die "git check-ignore failed on $path"
   add=$path
   case $path in
-    *.tgz) add="$VENDOR/*.tgz" ;;
+    *.tgz) add="$DIR/*.tgz" ;;
   esac
   die "$path is ignored by ${hit%%$'\t'*}, so a commit would leave it out. Add !$add to .gitignore, commit, and rerun"
 }
 check_not_ignored "$STAMP_FILE"
 check_not_ignored .squawk.toml
 if $typescript; then
-  for path in "$VENDOR/$plugin" "$VENDOR/$config" "$ESLINT_FILE" eslint-suppressions.json; do
+  for path in "$DIR/$plugin" "$DIR/$config" "$ESLINT_FILE" eslint-suppressions.json; do
     check_not_ignored "$path"
   done
 fi
@@ -220,7 +233,7 @@ stamp="mission-adjacent $tag $rigor"
 if [ -n "$layers" ]; then
   stamp="$stamp layers=$(echo "$layers" | tr ' ' ',')"
 fi
-mkdir -p "$VENDOR"
+mkdir -p "$DIR"
 printf '%s\n' "$stamp" >"$STAMP_FILE"
 {
   printf '# %s\n' "$stamp"
@@ -314,20 +327,20 @@ freeze() {
 }
 
 if $typescript; then
-  rm -f "$VENDOR"/eslint-plugin-mission-adjacent-*.tgz "$VENDOR"/eslint-config-mission-adjacent-*.tgz
-  cp "$release/$plugin" "$release/$config" "$VENDOR/"
+  rm -f "$DIR"/eslint-plugin-mission-adjacent-*.tgz "$DIR"/eslint-config-mission-adjacent-*.tgz
+  cp "$release/$plugin" "$release/$config" "$DIR/"
   write_eslint_file
 
   node "$release/install-edit.mjs" dev-dependencies package.json \
-    "eslint-config-mission-adjacent=file:$VENDOR/$config" \
-    "eslint-plugin-mission-adjacent=file:$VENDOR/$plugin" \
+    "eslint-config-mission-adjacent=file:$DIR/$config" \
+    "eslint-plugin-mission-adjacent=file:$DIR/$plugin" \
     "squawk-cli=$(manifest squawk-cli)"
 
   # The config's packed package.json asks npm for the plugin, which isn't there.
   # The override points it at the copy here. typescript-eslint is pinned so a
   # framework's own copy doesn't load as a second instance of the plugin.
   ts_eslint=$(manifest typescript-eslint)
-  overrides=("eslint-plugin-mission-adjacent=file:$VENDOR/$plugin" "typescript-eslint=$ts_eslint")
+  overrides=("eslint-plugin-mission-adjacent=file:$DIR/$plugin" "typescript-eslint=$ts_eslint")
   for package in $(manifest typescript-eslint-packages); do
     overrides+=("$package=$ts_eslint")
   done
@@ -344,6 +357,16 @@ if $typescript; then
   if eslint_wired; then
     freeze
   fi
+fi
+
+# Last, so a failure above never deletes the old copy. An empty vendor/ still
+# turns on Go's vendoring.
+if [ -d "$OLD_DIR" ]; then
+  rm -rf "$OLD_DIR"
+  if [ -z "$(ls -A vendor)" ]; then
+    rmdir vendor
+  fi
+  echo "Moved the install from $OLD_DIR/ to $DIR/."
 fi
 
 echo

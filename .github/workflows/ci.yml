@@ -71,6 +71,13 @@ jobs:
       - name: Applicability table
         run: pnpm --filter harness check:applicability
 
+      # The installer tests build a Go module to prove the install doesn't break it.
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.4
+          cache: false
+
       # Builds a release folder and installs it into scratch repos, including
       # the failure paths. Needs the network for pnpm install.
       - name: Installer

@@ -130,7 +130,7 @@ describe('a new repo', () => {
     expect(run.status, run.out).toBe(0);
 
     const stamp = `mission-adjacent ${TAG} baseline`;
-    expect(read(dir, 'vendor/mission-adjacent/STAMP')).toBe(`${stamp}\n`);
+    expect(read(dir, 'mission-adjacent/STAMP')).toBe(`${stamp}\n`);
     expect(firstLine(dir, '.squawk.toml')).toBe(`# ${stamp}`);
     expect(read(dir, '.squawk.toml')).not.toContain('included_rules');
     expect(firstLine(dir, 'mission-adjacent.eslint.mjs')).toBe(`// ${stamp}`);
@@ -138,7 +138,7 @@ describe('a new repo', () => {
     expect(read(dir, 'mission-adjacent.eslint.mjs')).not.toContain('gaming');
 
     const pkg = JSON.parse(read(dir, 'package.json')) as { devDependencies: Record<string, string> };
-    expect(pkg.devDependencies['eslint-config-mission-adjacent']).toMatch(/^file:vendor\/mission-adjacent\//);
+    expect(pkg.devDependencies['eslint-config-mission-adjacent']).toMatch(/^file:mission-adjacent\//);
     expect(pkg.devDependencies['squawk-cli']).toBe('2.70.0');
     expect(read(dir, 'pnpm-workspace.yaml')).toContain("'typescript-eslint': '");
     expect(sh(dir, 'pnpm', ['exec', 'squawk', '--version']).out).toContain('2.70.0');
@@ -164,11 +164,11 @@ describe('a new repo', () => {
 
   it('installs when .gitignore un-ignores the tarballs', () => {
     // git check-ignore -v exits 0 on a matching ! pattern too.
-    const dir = scratch({ typescript: true, files: { '.gitignore': 'node_modules/\n*.tgz\n!vendor/mission-adjacent/*.tgz\n' } });
+    const dir = scratch({ typescript: true, files: { '.gitignore': 'node_modules/\n*.tgz\n!mission-adjacent/*.tgz\n' } });
     const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
     expect(run.status, run.out).toBe(0);
     expect(sh(dir, 'git', ['status', '--porcelain', '--untracked-files=all']).out).toMatch(
-      /vendor\/mission-adjacent\/eslint-plugin-mission-adjacent-.*\.tgz/,
+      /^\?\? mission-adjacent\/eslint-plugin-mission-adjacent-.*\.tgz$/m,
     );
   });
 });
@@ -185,7 +185,7 @@ describe('a pnpm 10 repo with overrides in package.json', () => {
 
     const pkg = JSON.parse(read(dir, 'package.json')) as { pnpm: { overrides: Record<string, string> } };
     expect(pkg.pnpm.overrides['is-number']).toBe('^7.0.0');
-    expect(pkg.pnpm.overrides['eslint-plugin-mission-adjacent']).toMatch(/^file:vendor\/mission-adjacent\//);
+    expect(pkg.pnpm.overrides['eslint-plugin-mission-adjacent']).toMatch(/^file:mission-adjacent\//);
     expect(existsSync(join(dir, 'pnpm-workspace.yaml'))).toBe(false);
   });
 });
@@ -197,7 +197,7 @@ describe('a layer', () => {
     expect(run.status, run.out).toBe(0);
 
     const stamp = `mission-adjacent ${TAG} baseline layers=gaming`;
-    expect(read(dir, 'vendor/mission-adjacent/STAMP')).toBe(`${stamp}\n`);
+    expect(read(dir, 'mission-adjacent/STAMP')).toBe(`${stamp}\n`);
     expect(firstLine(dir, '.squawk.toml')).toBe(`# ${stamp}`);
     const eslint = read(dir, 'mission-adjacent.eslint.mjs');
     expect(firstLine(dir, 'mission-adjacent.eslint.mjs')).toBe(`// ${stamp}`);
@@ -222,7 +222,7 @@ describe('a layer', () => {
 
     const run = install(dir, ['--rigor', 'strict', ...fromRelease()]);
     expect(run.status, run.out).toBe(0);
-    expect(read(dir, 'vendor/mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} strict layers=gaming\n`);
+    expect(read(dir, 'mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} strict layers=gaming\n`);
     expect(read(dir, 'mission-adjacent.eslint.mjs')).toContain('...gaming,');
   });
 
@@ -242,7 +242,7 @@ describe('a layer', () => {
 
     const run = install(dir, ['--layer', 'none', ...fromRelease()]);
     expect(run.status, run.out).toBe(0);
-    expect(read(dir, 'vendor/mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} baseline\n`);
+    expect(read(dir, 'mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} baseline\n`);
     expect(read(dir, 'mission-adjacent.eslint.mjs')).not.toContain('gaming');
   });
 });
@@ -252,13 +252,77 @@ describe('a rerun', () => {
     const dir = scratch({ typescript: true });
     expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
     commitAll(dir, 'install');
-    writeFileSync(join(dir, 'vendor/mission-adjacent/STAMP'), `mission-adjacent ${TAG} strict\n`);
+    writeFileSync(join(dir, 'mission-adjacent/STAMP'), `mission-adjacent ${TAG} strict\n`);
     commitAll(dir, 'go strict');
 
     const run = install(dir, fromRelease());
     expect(run.status, run.out).toBe(0);
     expect(read(dir, 'mission-adjacent.eslint.mjs')).toContain('...loud,');
     expect(read(dir, '.squawk.toml')).toContain('included_rules');
+  });
+});
+
+/** A Go module with one dependency, from a local folder so the test needs no network. */
+const GO_MODULE: Readonly<Record<string, string>> = {
+  'go.mod': 'module example.com/svc\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => ./dep\n',
+  'main.go': 'package main\n\nimport "example.com/dep"\n\nfunc main() { _ = dep.N }\n',
+  'dep/go.mod': 'module example.com/dep\n\ngo 1.24\n',
+  'dep/dep.go': 'package dep\n\nconst N = 1\n',
+};
+
+const goEnv = (): NodeJS.ProcessEnv => ({ ...process.env, GOFLAGS: '', GOPROXY: 'off', GOTOOLCHAIN: 'local' });
+
+describe('a Go module', () => {
+  // Any vendor/ folder turns on Go's vendoring, and with a dependency every build fails.
+  it('installs next to a dependency and go build still passes', () => {
+    const dir = scratch({ typescript: true, files: GO_MODULE });
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(existsSync(join(dir, 'vendor'))).toBe(false);
+    const build = sh(dir, 'go', ['build', './...'], goEnv());
+    expect(build.status, build.out).toBe(0);
+  });
+});
+
+describe('an install from v0.2.1 or earlier', () => {
+  /** Puts an install back where those versions wrote it. */
+  function moveToOldPlace(dir: string): void {
+    mkdirSync(join(dir, 'vendor'), { recursive: true });
+    git(dir, 'mv', 'mission-adjacent', 'vendor/mission-adjacent');
+    for (const file of ['package.json', 'pnpm-workspace.yaml']) {
+      if (existsSync(join(dir, file))) {
+        writeFileSync(join(dir, file), read(dir, file).replaceAll('file:mission-adjacent/', 'file:vendor/mission-adjacent/'));
+      }
+    }
+    commitAll(dir, 'old layout');
+  }
+
+  it('moves out of vendor/ on a rerun and keeps the rigor and layers', () => {
+    const dir = scratch({ typescript: true, files: GO_MODULE });
+    expect(install(dir, ['--rigor', 'strict', '--layer', 'gaming', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+    moveToOldPlace(dir);
+
+    const run = install(dir, fromRelease());
+    expect(run.status, run.out).toBe(0);
+    expect(read(dir, 'mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} strict layers=gaming\n`);
+    expect(existsSync(join(dir, 'vendor'))).toBe(false);
+    expect(read(dir, 'package.json')).not.toContain('vendor/');
+    expect(read(dir, 'pnpm-workspace.yaml')).not.toContain('vendor/');
+    const build = sh(dir, 'go', ['build', './...'], goEnv());
+    expect(build.status, build.out).toBe(0);
+  });
+
+  it('leaves the rest of vendor/ alone', () => {
+    const dir = scratch({ files: { 'vendor/other/keep.txt': 'mine\n' } });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+    moveToOldPlace(dir);
+
+    const run = install(dir, fromRelease());
+    expect(run.status, run.out).toBe(0);
+    expect(existsSync(join(dir, 'vendor/mission-adjacent'))).toBe(false);
+    expect(read(dir, 'vendor/other/keep.txt')).toBe('mine\n');
   });
 });
 
@@ -315,6 +379,14 @@ describe('a failure changes nothing', () => {
     expectUntouched(dir, head);
   }
 
+  it('when mission-adjacent/ is already there and not from the installer', () => {
+    fails(
+      scratch({ files: { 'mission-adjacent/notes.md': 'mine\n' } }),
+      ['--rigor', 'baseline', ...fromRelease()],
+      /mission-adjacent\/ is already there and has no STAMP/,
+    );
+  });
+
   it('on a first install without --rigor', () => {
     fails(scratch({ typescript: true }), fromRelease(), /first install needs --rigor/);
   });
@@ -367,7 +439,7 @@ describe('a failure changes nothing', () => {
     fails(
       dir,
       ['--rigor', 'baseline', ...fromRelease()],
-      /vendor\/mission-adjacent\/eslint-plugin-mission-adjacent-.*\.tgz is ignored by \.gitignore:2:\*\.tgz, .*Add !vendor\/mission-adjacent\/\*\.tgz to \.gitignore/,
+      /mission-adjacent\/eslint-plugin-mission-adjacent-.*\.tgz is ignored by \.gitignore:2:\*\.tgz, .*Add !mission-adjacent\/\*\.tgz to \.gitignore/,
     );
   });
 
