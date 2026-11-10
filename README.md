@@ -75,15 +75,13 @@ depend on. Either way, what's already there gets frozen, not fixed.
 
 `scripts/install.sh` copies one tagged release into a repo: the packed plugin and
 config, a generated `mission-adjacent.eslint.mjs`, `.squawk.toml`, and a stamp
-with the tag and rigor. Nothing comes from npm.
+with the tag and rigor. Nothing comes from npm. Download it outside the repo, since it refuses to run on a dirty tree.
 
 ```sh
-gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern install.sh
-bash install.sh v0.1.0 --rigor baseline
-rm install.sh
+dir=$(mktemp -d)
+gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern install.sh --dir "$dir"
+bash "$dir/install.sh" v0.1.0 --rigor baseline
 ```
-
-No release is cut yet. v0.1.0 is next.
 
 It needs a clean git tree, `gh` logged in, and pnpm 10 or later if there's a
 `package.json`. npm, yarn and bun repos are refused. A repo without a

@@ -4,12 +4,12 @@ Turn the default config on in a real repo and it will report hundreds of things.
 
 ## Install
 
-`install.sh` copies one tagged release into your repo. Run it from the repo root with a clean working tree, so the install is one diff you can read:
+`install.sh` copies one tagged release into your repo. Run it from the repo root with a clean working tree, so the install is one diff you can read. Download it somewhere else, or the download itself dirties the tree:
 
 ```sh
-gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern install.sh
-bash install.sh v0.1.0 --rigor baseline
-rm install.sh
+dir=$(mktemp -d)
+gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern install.sh --dir "$dir"
+bash "$dir/install.sh" v0.1.0 --rigor baseline
 ```
 
 `--rigor` is `baseline` or `strict`, and the first install needs it. Strict adds `loud` for TypeScript and two opt-in squawk bans for Postgres. There's no default. Pick one.
