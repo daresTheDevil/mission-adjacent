@@ -75,6 +75,8 @@ List every folder no tsconfig includes, or ESLint stops with "was not found by t
 
 Commit that, then run the installer again. If your ESLint config has style rules, the autofix restyles `mission-adjacent.eslint.mjs` too. That's fine. Every rerun restyles it the same way. Once your ESLint config imports `mission-adjacent.eslint.mjs`, the installer runs steps 1 and 2 below for you and checks that `eslint .` passes afterwards.
 
+If `package.json` has a `typecheck` script, the installer runs it before and after the autofix, and stops if the autofix broke it. Without one, nothing checks that, so run your typecheck before you commit. An autofix can pass ESLint and still change types.
+
 ## Updating, changing rigor and layers
 
 Rerun with a new tag to update. The rigor and layers come from the stamp, so `--rigor` and `--layer` are only needed to change them. Editing them in `vendor/mission-adjacent/STAMP` and rerunning does the same thing. Any `--layer` replaces the whole set, and `--layer none` drops them all. A rerun with the same tag, rigor and layers changes nothing.
@@ -111,6 +113,10 @@ This uses ESLint's bulk suppressions (ESLint 9.24 or later). The installer does 
 ```sh
 npx eslint --fix .
 ```
+
+Run your typecheck after it. Some fixes change what TypeScript infers.
+
+`--fix` also rewrites code whose problems are frozen. That goes for every later `--fix`, including a pre-commit hook or fix-on-save. When it fixes a frozen problem, plain `eslint` fails until you prune, below.
 
 ## 2. Freeze the rest
 

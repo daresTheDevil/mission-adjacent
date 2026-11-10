@@ -276,9 +276,37 @@ eslint_problems_ok() {
   [ $status -le 1 ] || die "eslint $* crashed with exit $status"
 }
 
+has_typecheck_script() {
+  node -e 'process.exit(require("./package.json").scripts?.typecheck === undefined ? 1 : 0)'
+}
+
+# eslint --fix can break types and still pass eslint, so the repo's own
+# typecheck runs on both sides of it. Only a pass that turns into a fail stops
+# the install. A typecheck that already fails can't tell anyone anything.
 freeze() {
+  local typecheck=none
+  if has_typecheck_script; then
+    echo "Running typecheck before the autofix."
+    if pnpm run typecheck >"$work/typecheck-before.log" 2>&1; then
+      typecheck=passed
+    else
+      typecheck=failing
+      echo "typecheck already fails, so nothing can tell whether eslint --fix breaks it. Run it yourself before committing."
+    fi
+  else
+    echo "No typecheck script in package.json, so nothing checks that eslint --fix kept the types. Run your typecheck before committing."
+  fi
+
   echo "Fixing what fixes itself, then freezing the rest in eslint-suppressions.json."
-  eslint_problems_ok --fix .
+  # --fix rewrites frozen code too. A suppression whose problem it fixed would
+  # make it exit 2, so those get pruned below.
+  eslint_problems_ok --fix --pass-on-unpruned-suppressions .
+  if [ "$typecheck" = passed ] && ! pnpm run typecheck >"$work/typecheck-after.log" 2>&1; then
+    cat "$work/typecheck-after.log" >&2
+    die "eslint --fix broke typecheck, which passed before it. The errors are above"
+  fi
+  # Exits 1 while unfrozen problems remain, which is the point of the next step.
+  eslint_problems_ok --prune-suppressions . >/dev/null
   pnpm exec eslint --suppress-all . || die "eslint --suppress-all failed. It needs ESLint 9.24 or later"
   pnpm exec eslint . || die "eslint . still fails after freezing"
 }

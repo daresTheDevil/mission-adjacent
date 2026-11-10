@@ -75,7 +75,7 @@ function scratch(shape: Shape = {}): string {
       2,
     )}\n`;
     files['tsconfig.json'] = '{ "compilerOptions": { "strict": true, "module": "nodenext", "noEmit": true }, "include": ["src"] }\n';
-    files['src/index.ts'] =
+    files['src/index.ts'] ??=
       shape.violations === true
         ? 'export function spin(x: number): number {\n  let n = x;\n  while (true) {\n    n++;\n  }\n}\n'
         : 'export const answer = 42;\n';
@@ -266,6 +266,27 @@ describe('an existing repo with violations', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
+  it('prunes a suppression whose problem was fixed by hand', () => {
+    const dir = scratch({ typescript: true, wired: true, violations: true });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+    writeFileSync(join(dir, 'src/index.ts'), 'export const answer = 42;\n');
+    commitAll(dir, 'fix the loop');
+
+    const run = install(dir, fromRelease());
+    expect(run.status, run.out).toBe(0);
+    expect(read(dir, 'eslint-suppressions.json')).not.toContain('bounded-loops');
+    expect(sh(dir, 'pnpm', ['exec', 'eslint', '.']).status).toBe(0);
+  });
+
+  it('says so when typecheck already fails, and freezes anyway', () => {
+    const dir = scratch({ typescript: true, wired: true, violations: true, pkg: { scripts: { typecheck: 'exit 1' } } });
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(run.out).toContain('typecheck already fails');
+    expect(existsSync(join(dir, 'eslint-suppressions.json'))).toBe(true);
+  });
+
   it('says how to wire it in when the ESLint config does not import it yet', () => {
     const dir = scratch({ typescript: true, violations: true });
     const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
@@ -338,6 +359,17 @@ describe('a failure changes nothing', () => {
       ['--rigor', 'baseline', ...fromRelease()],
       /vendor\/mission-adjacent\/eslint-plugin-mission-adjacent-.*\.tgz is ignored by \.gitignore:2:\*\.tgz, .*Add !vendor\/mission-adjacent\/\*\.tgz to \.gitignore/,
     );
+  });
+
+  it('when eslint --fix breaks typecheck', () => {
+    // prefer-const rewrites the let. This typecheck stands in for tsc and fails once it's gone.
+    const dir = scratch({
+      typescript: true,
+      wired: true,
+      files: { 'src/index.ts': 'export function f(): number {\n  let mark = 1;\n  return mark;\n}\n' },
+      pkg: { scripts: { typecheck: "grep -q 'let mark' src/index.ts" } },
+    });
+    fails(dir, ['--rigor', 'baseline', ...fromRelease()], /eslint --fix broke typecheck/);
   });
 
   it('on an npm repo', () => {
