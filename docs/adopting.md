@@ -34,6 +34,8 @@ Every copied text file starts with the stamp. Don't edit them. A rerun replaces 
 
 Without a `package.json` it only copies `.squawk.toml` and the stamp, and you install squawk yourself.
 
+If `.gitignore` hides anything it would write, like `*.tgz` hiding the tarballs, it stops before writing and says which line to add. Otherwise the commit would leave the tarballs out and the next clean install would fail.
+
 If anything fails, it says why and puts the repo back. A failure before it starts writing changes nothing at all.
 
 ## Wire it in

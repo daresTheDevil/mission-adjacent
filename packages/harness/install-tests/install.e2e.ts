@@ -331,6 +331,15 @@ describe('a failure changes nothing', () => {
     fails(scratch({ typescript: true }), ['--rigor', 'baseline', '--layer', 'gaming', '--from', old], /no layer gaming\. It has: none/);
   });
 
+  it('when .gitignore hides a file it would write', () => {
+    const dir = scratch({ typescript: true, files: { '.gitignore': 'node_modules/\n*.tgz\n' } });
+    fails(
+      dir,
+      ['--rigor', 'baseline', ...fromRelease()],
+      /vendor\/mission-adjacent\/eslint-plugin-mission-adjacent-.*\.tgz is ignored by \.gitignore:2:\*\.tgz, .*Add !vendor\/mission-adjacent\/\*\.tgz to \.gitignore/,
+    );
+  });
+
   it('on an npm repo', () => {
     const dir = scratch({ typescript: true, files: { 'package-lock.json': '{}\n' } });
     fails(dir, ['--rigor', 'baseline', ...fromRelease()], /found package-lock\.json/);

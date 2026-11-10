@@ -179,6 +179,31 @@ for layer in $layers; do
   esac
 done
 
+# A path .gitignore hides would be left out of the commit, and the next clean
+# pnpm install would fail on a file: dependency that isn't there. Tracked files
+# don't count, so a rerun over an earlier install passes.
+check_not_ignored() {
+  local path=$1 hit status=0 add
+  hit=$(git check-ignore -v -- "$path") || status=$?
+  case $status in
+    0) ;;
+    1) return 0 ;;
+    *) die "git check-ignore failed on $path" ;;
+  esac
+  add=$path
+  case $path in
+    *.tgz) add="$VENDOR/*.tgz" ;;
+  esac
+  die "$path is ignored by ${hit%%$'\t'*}, so a commit would leave it out. Add !$add to .gitignore, commit, and rerun"
+}
+check_not_ignored "$STAMP_FILE"
+check_not_ignored .squawk.toml
+if $typescript; then
+  for path in "$VENDOR/$plugin" "$VENDOR/$config" "$ESLINT_FILE" eslint-suppressions.json; do
+    check_not_ignored "$path"
+  done
+fi
+
 # From here on it writes. The tree was clean, so on failure a hard reset and a
 # clean of untracked files put back exactly what was there. node_modules isn't
 # tracked, so pnpm's changes there stay.
