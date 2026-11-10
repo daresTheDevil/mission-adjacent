@@ -13,16 +13,15 @@ checks no preset turns on, and every rule in
 
 ## Install
 
-Not on npm yet.
-
-```sh
-# once published:
-pnpm add -D eslint-config-mission-adjacent eslint typescript-eslint typescript
-```
+Not on npm. `install.sh` from a
+[release](https://github.com/daresTheDevil/mission-adjacent/releases) copies the
+packed plugin and config into your repo and writes `mission-adjacent.eslint.mjs`,
+which is the first example below. See the
+[project README](https://github.com/daresTheDevil/mission-adjacent#install).
 
 ## Use
 
-Three exports.
+Five exports.
 
 The default needs type information, so point it at your tsconfig:
 
@@ -38,9 +37,8 @@ export default [
 ];
 ```
 
-`must-use-result` and `require-using` only run on TypeScript files. If your
-`.js` files aren't in a tsconfig, typescript-eslint's `disableTypeChecked` on
-them is enough.
+`must-use-result` and `require-using` only run on TypeScript files. For files no
+tsconfig includes, use `untyped` below.
 
 `spine` is the five plugin rules that work on syntax alone, with their own parser
 setup. No tsconfig needed:
@@ -66,6 +64,22 @@ export default [
     languageOptions: { parserOptions: { projectService: true } },
   },
 ];
+```
+
+`vue` gives `.vue` files the default's rules and leaves the parser to your Vue
+setup. It needs `vue-eslint-parser` 10.4.0 or later. `untyped` turns off every
+rule that needs types. It has no `files`, so wrap it in a block that has some:
+
+```js
+import { defineConfig } from 'eslint/config';
+import config, { untyped, vue } from 'eslint-config-mission-adjacent';
+
+export default defineConfig(
+  config,
+  vue,
+  { languageOptions: { parserOptions: { projectService: true } } },
+  { files: ['tests/**', 'scripts/**', '*.mjs'], extends: [untyped] },
+);
 ```
 
 ## Single exit

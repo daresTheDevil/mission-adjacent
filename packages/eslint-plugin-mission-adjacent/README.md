@@ -45,15 +45,13 @@ nesting. Its default of 15 is Sonar's, and the message says so.
 
 ## Install
 
-Not on npm yet.
+Not on npm. `install.sh` from a
+[release](https://github.com/daresTheDevil/mission-adjacent/releases) copies the
+packed plugin and config into your repo. See the
+[project README](https://github.com/daresTheDevil/mission-adjacent#install).
 
-```sh
-# once published:
-pnpm add -D eslint-plugin-mission-adjacent eslint typescript
-```
-
-You probably want [`eslint-config-mission-adjacent`](../eslint-config-mission-adjacent)
-instead. It turns these on and sets up the parser.
+You want [`eslint-config-mission-adjacent`](../eslint-config-mission-adjacent)
+too. It turns these on and sets up the parser.
 
 Needs `eslint` 8.57 or later and `typescript` >=5.4.0 <6.1.0.
 
