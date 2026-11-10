@@ -9,8 +9,8 @@
 
 Lint configs that push TypeScript, JavaScript, Vue and Postgres migrations as
 close to safety-critical coding standards as the tooling allows. ESLint rules and
-a config for the first three, squawk configs for Postgres. Go and Python are
-planned and not built.
+a config for the first three, squawk configs for Postgres. Go has golangci-lint
+configs the installer doesn't copy yet. Python is planned and not built.
 
 Near mission-critical, and not claiming to be it. The rules that fly Mars
 landers, minus the part where it has to land.
@@ -66,7 +66,7 @@ Every stack ships two configs, and each repo picks one
 |---|---|---|
 | TypeScript | `default`: the plugin, `strict-type-checked` and a short list of core rules | `default` plus `loud` |
 | Postgres | squawk's defaults, 51 rules | adds `ban-add-enum-value` and `ban-alter-row-level-security` |
-| Go | not built | not built |
+| Go | golangci-lint v2.15.0, 17 linters, limits matching TypeScript's | adds `mnd`, `forcetypeassert`, `errorlint`, govet `shadow` and gosec G103 |
 | Python | not built | not built |
 
 Baseline is meant to stay quiet on new code. Strict is for code other people
@@ -354,6 +354,8 @@ Not on npm. The installer copies the tarballs in instead.
 The rest of the repo:
 
 - `configs/postgres/`: the two squawk configs.
+- `configs/go/`: the two golangci-lint configs, and `golangci-lint.mod` pinning
+  golangci-lint for `go tool`.
 - `samples/<stack>/<rule>/`: a `bad` file each rule has to catch, and sometimes a
   `good` one it has to leave alone. `typescript/` and `postgres/` so far, plus
   `typescript-gaming/` for the layer.
@@ -369,13 +371,17 @@ The harness checks. CI runs all but the last. Details in
 |---|---|
 | `verify:exhibits` | each TypeScript sample fires its rule, or stays quiet if it's good |
 | `verify:postgres` | each Postgres sample fires under the rigor it claims |
+| `verify:go` | each Go sample fires under the rigor it claims, and every linter strict turns on has one. Needs Go 1.26 or later |
 | `check:applicability` | the table matches the JSON, every rule it names is on, every rule strict runs is covered |
 | `test:install` | the installer, end to end, in scratch repos. Needs the network, so `pnpm test` skips it |
 | `check:suppressions` | no file's suppression count went up. For target repos to copy |
 
 ## Not built yet
 
-- Go and Python configs. [`docs/research/go.md`](docs/research/go.md) has the reading for Go.
+- Python configs.
+- Installing the Go configs. They exist and CI checks them, but the installer
+  doesn't copy them yet. [`docs/research/go.md`](docs/research/go.md) and
+  [ADR 0012](docs/adr/0012-go-lint-delivery-and-freezing.md) say how it will.
 - `sqlc vet` in strict Postgres.
 - `no-unbounded-collection-growth`: flag `Map.set`, `push` and
   `addEventListener` with nothing that evicts or removes. A proxy. After that, a

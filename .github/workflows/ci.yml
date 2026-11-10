@@ -62,6 +62,19 @@ jobs:
           pnpm --filter harness exec squawk --version
           pnpm --filter harness verify:postgres
 
+      # verify:go runs golangci-lint, and the installer tests build a Go module
+      # to prove the install doesn't break it.
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.4
+          cache: false
+
+      # golangci-lint is pinned in configs/go/golangci-lint.mod and built by go
+      # tool on first use, about a minute of CPU.
+      - name: Verify Go samples
+        run: pnpm --filter harness verify:go
+
       # Floors from the first run. Raise them when the numbers go up.
       - name: Type coverage
         run: pnpm type-coverage
@@ -70,13 +83,6 @@ jobs:
       # plugin, config or squawk rule it names. Needs squawk from pnpm install.
       - name: Applicability table
         run: pnpm --filter harness check:applicability
-
-      # The installer tests build a Go module to prove the install doesn't break it.
-      - name: Install Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: 1.27.4
-          cache: false
 
       # Builds a release folder and installs it into scratch repos, including
       # the failure paths. Needs the network for pnpm install.

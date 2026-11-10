@@ -1,0 +1,92 @@
+# mission-adjacent go strict
+# Baseline plus what loud adds for TypeScript. golangci-lint has no include, so
+# this repeats baseline in full.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # Power of 10 rule 7: check every return value.
+    - errcheck
+    # Power of 10 rule 10: the compiler's and analyzers' warnings are errors.
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    # Power of 10 rule 4: a function fits on one page, about 60 lines.
+    - funlen
+    # JSF AV 3. 20 is its number.
+    - gocyclo
+    # Sonar S3776. 15 is Sonar's number, not a safety standard's.
+    - gocognit
+    # JSF AV 110 (arguments), Power of 10 rule 1 (recursion), NUREG/CR-6463
+    # 2.4.3.2 (a variable has one purpose).
+    - revive
+    # JSF AV 194: a switch covers every value or has a default.
+    - exhaustive
+    # Power of 10 rule 6: data at the smallest scope.
+    - gochecknoglobals
+    # Integer conversions that overflow, and the like. Only the rules below.
+    - gosec
+    # Power of 10 rule 7: an error checked and then dropped.
+    - nilerr
+    # Mine: what gets opened gets closed.
+    - bodyclose
+    - sqlclosecheck
+    - rowserrcheck
+    # A //nolint names the linter and says why.
+    - nolintlint
+    # JSF AV 151: no bare numbers in code.
+    - mnd
+    # Mine: x.(T) without the ok panics on the wrong type.
+    - forcetypeassert
+    # Mine: err == ErrX misses a wrapped ErrX.
+    - errorlint
+
+  settings:
+    funlen:
+      lines: 60
+      statements: -1
+    gocyclo:
+      min-complexity: 20
+    gocognit:
+      min-complexity: 15
+    exhaustive:
+      default-signifies-exhaustive: true
+    gosec:
+      includes:
+        # Integer from strconv.Atoi converted to a narrower type.
+        - G109
+        # Integer conversion that can overflow.
+        - G115
+        # Slice index out of range.
+        - G602
+        # Power of 10 rule 9: no pointer arithmetic. unsafe is the only way in Go.
+        - G103
+    revive:
+      # modifies-parameter reports at 0.5. The default 0.8 hides it.
+      confidence: 0.5
+      rules:
+        - name: argument-limit
+          arguments: [7]
+        - name: unconditional-recursion
+        - name: modifies-parameter
+    govet:
+      enable:
+        # NUREG/CR-6463 2.4.3.2: one name, one meaning in a scope.
+        - shadow
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+  exclusions:
+    rules:
+      # A table test is one long function on purpose.
+      - path: _test\.go
+        linters: [funlen]
+
+issues:
+  # Each default hid issues on the samples.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

@@ -35,6 +35,26 @@ baseline it has to fire too, unless strict's `included_rules` adds that rule, in
 which case it must not. A good sample has to leave strict silent. Same folder
 rules as above. squawk is pinned at 2.70.0 in this package.
 
+## `verify:go`
+
+```sh
+pnpm --filter harness verify:go
+```
+
+Runs golangci-lint on `samples/go/<linter>/{bad,good}.go` with
+`configs/go/baseline.golangci.yml` and again with `strict.golangci.yml`. gosec,
+revive and govet's extra analyzers get a folder per rule instead, like
+`gosec-G115` or `govet-shadow`. A bad sample has to fire its linter, or its rule
+when the folder names one, under strict, and under baseline exactly when it isn't
+in the script's strict-only list. A good sample has to leave both silent.
+
+Each sample is copied into its own package in a scratch module, so a bad and a
+good sample can't see each other. It also fails when strict turns on a linter
+or rule with no folder, or a folder names something strict doesn't run.
+
+golangci-lint is pinned in `configs/go/golangci-lint.mod` and built by `go tool`
+the first time, which needs Go 1.26 or later and the module proxy.
+
 ## `test:install`
 
 ```sh
