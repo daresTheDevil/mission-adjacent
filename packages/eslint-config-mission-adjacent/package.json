@@ -1,6 +1,6 @@
 {
   "name": "eslint-config-mission-adjacent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ESLint flat config and tsconfig preset built from safety-critical coding standards: ESLint recommended, typescript-eslint strict-type-checked, a short list of core rules with published limits, and the mission-adjacent rules. Not certified for safety-critical use.",
   "keywords": [
     "eslint",
