@@ -4,7 +4,7 @@
  * only fails, to prove those failures leave the repo alone.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -135,6 +135,7 @@ describe('a new repo', () => {
     expect(read(dir, '.squawk.toml')).not.toContain('included_rules');
     expect(firstLine(dir, 'mission-adjacent.eslint.mjs')).toBe(`// ${stamp}`);
     expect(read(dir, 'mission-adjacent.eslint.mjs')).not.toContain('loud');
+    expect(read(dir, 'mission-adjacent.eslint.mjs')).not.toContain('gaming');
 
     const pkg = JSON.parse(read(dir, 'package.json')) as { devDependencies: Record<string, string> };
     expect(pkg.devDependencies['eslint-config-mission-adjacent']).toMatch(/^file:vendor\/mission-adjacent\//);
@@ -176,6 +177,63 @@ describe('a pnpm 10 repo with overrides in package.json', () => {
     expect(pkg.pnpm.overrides['is-number']).toBe('^7.0.0');
     expect(pkg.pnpm.overrides['eslint-plugin-mission-adjacent']).toMatch(/^file:vendor\/mission-adjacent\//);
     expect(existsSync(join(dir, 'pnpm-workspace.yaml'))).toBe(false);
+  });
+});
+
+describe('a layer', () => {
+  it('installs gaming at baseline', () => {
+    const dir = scratch({ typescript: true });
+    const run = install(dir, ['--rigor', 'baseline', '--layer', 'gaming', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+
+    const stamp = `mission-adjacent ${TAG} baseline layers=gaming`;
+    expect(read(dir, 'vendor/mission-adjacent/STAMP')).toBe(`${stamp}\n`);
+    expect(firstLine(dir, '.squawk.toml')).toBe(`# ${stamp}`);
+    const eslint = read(dir, 'mission-adjacent.eslint.mjs');
+    expect(firstLine(dir, 'mission-adjacent.eslint.mjs')).toBe(`// ${stamp}`);
+    expect(eslint).toContain("import missionAdjacent, { gaming } from 'eslint-config-mission-adjacent';");
+    expect(eslint).toContain('...gaming,');
+    expect(eslint).not.toContain('loud');
+  });
+
+  it('installs gaming at strict, after loud', () => {
+    const dir = scratch({ typescript: true });
+    const run = install(dir, ['--rigor', 'strict', '--layer=gaming', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    const eslint = read(dir, 'mission-adjacent.eslint.mjs');
+    expect(eslint).toContain("import missionAdjacent, { gaming, loud } from 'eslint-config-mission-adjacent';");
+    expect(eslint).toMatch(/\.\.\.loud,\n {2}\.\.\.gaming,/);
+  });
+
+  it('is kept by a rerun without --layer, even one that changes the rigor', () => {
+    const dir = scratch({ typescript: true });
+    expect(install(dir, ['--rigor', 'baseline', '--layer', 'gaming', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+
+    const run = install(dir, ['--rigor', 'strict', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(read(dir, 'vendor/mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} strict layers=gaming\n`);
+    expect(read(dir, 'mission-adjacent.eslint.mjs')).toContain('...gaming,');
+  });
+
+  it('changes nothing on a rerun with the same tag, rigor and layers', () => {
+    const dir = scratch({ typescript: true, wired: true, violations: true });
+    expect(install(dir, ['--rigor', 'baseline', '--layer', 'gaming', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+    const again = install(dir, fromRelease());
+    expect(again.status, again.out).toBe(0);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('comes off with --layer none', () => {
+    const dir = scratch({ typescript: true });
+    expect(install(dir, ['--rigor', 'baseline', '--layer', 'gaming', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+
+    const run = install(dir, ['--layer', 'none', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(read(dir, 'vendor/mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} baseline\n`);
+    expect(read(dir, 'mission-adjacent.eslint.mjs')).not.toContain('gaming');
   });
 });
 
@@ -256,6 +314,21 @@ describe('a failure changes nothing', () => {
   it('on pnpm 9', () => {
     const env = stubs({ pnpm: 'echo 9.15.9' });
     fails(scratch({ typescript: true }), ['--rigor', 'baseline', ...fromRelease()], /pnpm 9\.15\.9 is too old/, env);
+  });
+
+  it('on an unknown --layer, naming the ones there are', () => {
+    fails(scratch({ typescript: true }), ['--rigor', 'baseline', '--layer', 'poker', ...fromRelease()], /no layer poker\. It has: gaming/);
+  });
+
+  it('on a layer name that is not a plain word', () => {
+    fails(scratch({ typescript: true }), ['--rigor', 'baseline', '--layer', '*', ...fromRelease()], /--layer takes a name like gaming, not '\*'/);
+  });
+
+  it('on a layer the release does not have', () => {
+    const old = join(mkdtempSync(join(tmpdir(), 'ma-old-')), 'release');
+    cpSync(release, old, { recursive: true });
+    writeFileSync(join(old, 'release.txt'), read(old, 'release.txt').replace(/^layers=.*\n/m, ''));
+    fails(scratch({ typescript: true }), ['--rigor', 'baseline', '--layer', 'gaming', '--from', old], /no layer gaming\. It has: none/);
   });
 
   it('on an npm repo', () => {

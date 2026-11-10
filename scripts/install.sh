@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Copies one tagged mission-adjacent release into the repo you run it from.
 #
-#   install.sh <tag> [--rigor baseline|strict] [--from <dir>]
+#   install.sh <tag> [--rigor baseline|strict] [--layer <name>]... [--from <dir>]
 #
 # --rigor is required the first time. After that vendor/mission-adjacent/STAMP
-# is the record, and a rerun keeps whatever it says. --from installs from a
-# folder build-release.sh made instead of downloading the release with gh.
+# is the record, and a rerun keeps whatever it says. --layer turns on an opt-in
+# layer, like gaming. Give it again on a rerun to change the set, or --layer none
+# to drop them all. --from installs from a folder build-release.sh made instead
+# of downloading the release with gh.
 #
 # It never edits your ESLint config. docs/adopting.md says how to wire it in.
 set -euo pipefail
@@ -21,12 +23,22 @@ die() {
 }
 
 usage() {
-  echo "usage: install.sh <tag> [--rigor baseline|strict] [--from <dir>]"
+  echo "usage: install.sh <tag> [--rigor baseline|strict] [--layer <name>]... [--from <dir>]"
+}
+
+# Lower case, digits and dashes, so a name never globs or splits.
+check_layer_name() {
+  case $1 in
+    '' | *[!a-z0-9-]*) die "--layer takes a name like gaming, not '$1'" ;;
+  esac
 }
 
 tag=''
 rigor=''
 from=''
+# Space-separated. Set only when --layer was given.
+layers_given=false
+cli_layers=''
 while [ $# -gt 0 ]; do
   case $1 in
     --rigor)
@@ -36,6 +48,19 @@ while [ $# -gt 0 ]; do
       ;;
     --rigor=*)
       rigor=${1#--rigor=}
+      shift
+      ;;
+    --layer)
+      [ $# -ge 2 ] || die "--layer needs a name"
+      check_layer_name "$2"
+      layers_given=true
+      cli_layers="$cli_layers $2"
+      shift 2
+      ;;
+    --layer=*)
+      check_layer_name "${1#--layer=}"
+      layers_given=true
+      cli_layers="$cli_layers ${1#--layer=}"
       shift
       ;;
     --from)
@@ -72,15 +97,40 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) || die "run this from the root 
 [ -z "$(git status --porcelain)" ] ||
   die "the working tree has changes. Commit or stash them first, so the install is its own diff"
 
+stamped_rigor=''
+stamped_layers=''
+if [ -f "$STAMP_FILE" ]; then
+  read -r stamped_name _stamped_tag stamped_rigor stamped_rest <"$STAMP_FILE" || true
+  [ "${stamped_name:-}" = mission-adjacent ] || die "$STAMP_FILE isn't a mission-adjacent stamp"
+  for field in ${stamped_rest:-}; do
+    case $field in
+      layers=*) stamped_layers=$(echo "${field#layers=}" | tr ',' ' ') ;;
+    esac
+  done
+fi
+
 if [ -z "$rigor" ]; then
   [ -f "$STAMP_FILE" ] || die "the first install needs --rigor baseline or --rigor strict"
-  read -r stamped_name _stamped_tag rigor _rest <"$STAMP_FILE" || true
-  [ "${stamped_name:-}" = mission-adjacent ] || die "$STAMP_FILE isn't a mission-adjacent stamp"
+  rigor=$stamped_rigor
   case $rigor in
     baseline | strict) ;;
     *) die "$STAMP_FILE names rigor '$rigor'. Use baseline or strict, or pass --rigor" ;;
   esac
 fi
+
+if $layers_given; then
+  layers=$cli_layers
+else
+  layers=$stamped_layers
+fi
+# Sorted and deduplicated, so the stamp and the import list don't depend on flag order.
+layers=$(echo "$layers" | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ' | sed 's/ $//')
+if [ "$layers" = none ]; then
+  layers=''
+fi
+case " $layers " in
+  *' none '*) die "--layer none can't go with other layers" ;;
+esac
 
 typescript=false
 if [ -f package.json ]; then
@@ -118,6 +168,16 @@ config=$(manifest config)
 for file in "$plugin" "$config" install-edit.mjs "$rigor.squawk.toml"; do
   [ -f "$release/$file" ] || die "release $tag has no $file"
 done
+available=$(manifest layers)
+for layer in $layers; do
+  case " $available " in
+    *" $layer "*) ;;
+    *)
+      known=${available:-none}
+      die "release $tag has no layer $layer. It has: ${known// /, }"
+      ;;
+  esac
+done
 
 # From here on it writes. The tree was clean, so on failure a hard reset and a
 # clean of untracked files put back exactly what was there. node_modules isn't
@@ -130,6 +190,9 @@ rollback() {
 trap 'status=$?; if [ $status -ne 0 ]; then rollback; fi; rm -rf "$work"; exit $status' EXIT
 
 stamp="mission-adjacent $tag $rigor"
+if [ -n "$layers" ]; then
+  stamp="$stamp layers=$(echo "$layers" | tr ' ' ',')"
+fi
 mkdir -p "$VENDOR"
 printf '%s\n' "$stamp" >"$STAMP_FILE"
 {
@@ -137,15 +200,23 @@ printf '%s\n' "$stamp" >"$STAMP_FILE"
   cat "$release/$rigor.squawk.toml"
 } >.squawk.toml
 
+# Layers spread after loud, so a layer's settings win over the rigor's.
 write_eslint_file() {
-  local import=missionAdjacent spread=''
+  local names='' spread='' import=missionAdjacent layer
   if [ "$rigor" = strict ]; then
-    import='missionAdjacent, { loud }'
+    names=loud
     spread=$'\n  ...loud,'
+  fi
+  for layer in $layers; do
+    names="$names $layer"
+    spread="$spread"$'\n  ...'"$layer,"
+  done
+  if [ -n "$names" ]; then
+    import="missionAdjacent, { $(echo "$names" | tr ' ' '\n' | sed '/^$/d' | sort | tr '\n' ',' | sed 's/,$//; s/,/, /g') }"
   fi
   cat >"$ESLINT_FILE" <<EOF
 // $stamp
-// Written by install.sh. Rerun it to change the version or rigor, don't edit this.
+// Written by install.sh. Rerun it to change the version, rigor or layers, don't edit this.
 // Spread it into your eslint.config before your own overrides.
 import $import from 'eslint-config-mission-adjacent';
 

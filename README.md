@@ -245,8 +245,16 @@ integrity and audit logs. Four of them point at rules every repo already runs.
 RNG-1 is enforced by `no-weak-random` and RNG-2 by `no-modulo-bias`. Most of the rest
 are review rows, with the wording a reviewer checks.
 
-For TypeScript, the layer is the config's `gaming` export. It's off unless you
-spread it after the rest:
+Turn it on at install time. The release after v0.1.0 is the first with it:
+
+```sh
+bash "$dir/install.sh" v0.2.0 --rigor baseline --layer gaming
+```
+
+That adds the config's `gaming` export to `mission-adjacent.eslint.mjs` and
+records the layer in the stamp, so a rerun keeps it. `--layer none` takes it off.
+The layer only has TypeScript rules so far. Without the installer, spread
+`gaming` after the rest:
 
 ```js
 import missionAdjacent, { gaming } from 'eslint-config-mission-adjacent';
@@ -258,7 +266,6 @@ export default [
 ];
 ```
 
-`install.sh --layer gaming` is not built yet.
 [`docs/research/gaming-standards.md`](docs/research/gaming-standards.md) says what
 each source requires and what it doesn't.
 
@@ -366,7 +373,6 @@ The harness checks. CI runs all but the last. Details in
 
 - Go and Python configs.
 - `sqlc vet` in strict Postgres.
-- `install.sh --layer gaming`.
 - `no-unbounded-collection-growth`: flag `Map.set`, `push` and
   `addEventListener` with nothing that evicts or removes. A proxy. After that, a
   property-test helper for the loop bounds `bounded-loops` can't see.

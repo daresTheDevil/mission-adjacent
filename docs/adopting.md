@@ -14,15 +14,17 @@ bash "$dir/install.sh" v0.1.0 --rigor baseline
 
 `--rigor` is `baseline` or `strict`, and the first install needs it. Strict adds `loud` for TypeScript and two opt-in squawk bans for Postgres. There's no default. Pick one.
 
+`--layer gaming` adds the gaming layer on top, at either rigor. Repeat `--layer` for more than one. The release lists the layers it has, and an unknown name is refused. v0.1.0 has none.
+
 It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs pnpm 10 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
 
 What it writes:
 
 | Path | What |
 |---|---|
-| `vendor/mission-adjacent/STAMP` | `mission-adjacent <tag> <rigor>`. The record of what's installed. |
+| `vendor/mission-adjacent/STAMP` | `mission-adjacent <tag> <rigor>`, plus `layers=gaming` if you asked for one. The record of what's installed. |
 | `vendor/mission-adjacent/*.tgz` | The plugin and config, packed. Not on npm, so they live here. |
-| `mission-adjacent.eslint.mjs` | The config for your rigor, with `projectService` on. |
+| `mission-adjacent.eslint.mjs` | The config for your rigor and layers, with `projectService` on. |
 | `.squawk.toml` | The Postgres config for your rigor. |
 | `package.json` | Dev dependencies on the two tarballs, and `squawk-cli` pinned. |
 | `pnpm-workspace.yaml` | Overrides: the plugin points at its tarball, and `typescript-eslint` is pinned to the version the config was tested with. Without that pin, a framework's own copy loads as a second instance of the plugin and ESLint refuses to start. |
@@ -71,9 +73,9 @@ List every folder no tsconfig includes, or ESLint stops with "was not found by t
 
 Commit that, then run the installer again. If your ESLint config has style rules, the autofix restyles `mission-adjacent.eslint.mjs` too. That's fine. Every rerun restyles it the same way. Once your ESLint config imports `mission-adjacent.eslint.mjs`, the installer runs steps 1 and 2 below for you and checks that `eslint .` passes afterwards.
 
-## Updating and changing rigor
+## Updating, changing rigor and layers
 
-Rerun with a new tag to update. The rigor comes from the stamp, so `--rigor` is only needed to change it. Editing the rigor in `vendor/mission-adjacent/STAMP` and rerunning does the same thing. A rerun with the same tag and rigor changes nothing.
+Rerun with a new tag to update. The rigor and layers come from the stamp, so `--rigor` and `--layer` are only needed to change them. Editing them in `vendor/mission-adjacent/STAMP` and rerunning does the same thing. Any `--layer` replaces the whole set, and `--layer none` drops them all. A rerun with the same tag, rigor and layers changes nothing.
 
 An update can bring new rules. If your ESLint config is wired in, the rerun freezes what they find, same as the first time.
 

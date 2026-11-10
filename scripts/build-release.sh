@@ -46,6 +46,13 @@ ts_eslint_packages=$(grep -o -E "^  '?@typescript-eslint/[a-z-]+@$ts_eslint" "$r
   sed -E "s/^ +'?//; s/@$ts_eslint\$//" | grep -v '/rule-tester$' | sort -u | tr '\n' ' ' | sed 's/ $//')
 [ -n "$ts_eslint_packages" ] || die "found no @typescript-eslint packages at $ts_eslint in pnpm-lock.yaml"
 
+# The opt-in layers the config exports. install.sh refuses any other.
+layers=gaming
+for layer in $layers; do
+  node --input-type=module -e "import * as c from '$config_dir/index.js'; process.exit(Array.isArray(c['$layer']) ? 0 : 1)" ||
+    die "the config doesn't export the $layer layer"
+done
+
 cp "$root/scripts/install.sh" "$root/scripts/install-edit.mjs" "$out/"
 cp "$root/configs/postgres/baseline.squawk.toml" "$root/configs/postgres/strict.squawk.toml" "$out/"
 
@@ -56,6 +63,7 @@ config=$config
 squawk-cli=$squawk
 typescript-eslint=$ts_eslint
 typescript-eslint-packages=$ts_eslint_packages
+layers=$layers
 EOF
 
 echo "Built $tag in $out:"

@@ -43,8 +43,9 @@ pnpm --filter harness test:install
 
 Builds a release folder with `scripts/build-release.sh` and runs
 `scripts/install.sh --from` it into scratch git repos: new repos at both rigors,
-a rerun that keeps a hand-set rigor, an existing repo whose violations get
-frozen, and every failure path, each checked to leave the repo as it was. Runs
+the gaming layer at both, a rerun that keeps a hand-set rigor or a stamped
+layer, an existing repo whose violations get frozen, and every failure path,
+each checked to leave the repo as it was. Runs
 `pnpm install` in each, so it needs the network. `pnpm test` leaves it out.
 
 It doesn't cover the real `gh release download`. A stub `gh` only fails.
