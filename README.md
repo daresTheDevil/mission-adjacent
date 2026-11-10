@@ -7,9 +7,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
-Lint configs that push TypeScript and Postgres migrations as close to
-safety-critical coding standards as the tooling allows. ESLint rules and a config
-for TypeScript, squawk configs for Postgres. Go and Python come later.
+Lint configs that push TypeScript, JavaScript, Vue and Postgres migrations as
+close to safety-critical coding standards as the tooling allows. ESLint rules and
+a config for the first three, squawk configs for Postgres. Go and Python are
+planned and not built.
 
 Near mission-critical, and not claiming to be it. The rules that fly Mars
 landers, minus the part where it has to land.
