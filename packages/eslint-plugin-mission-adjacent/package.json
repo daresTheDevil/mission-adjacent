@@ -1,8 +1,15 @@
 {
   "name": "eslint-plugin-mission-adjacent",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "ESLint rules taken from safety-critical coding standards and translated to TypeScript. Not certified for safety-critical use.",
-  "keywords": ["eslint", "eslintplugin", "eslint-plugin", "typescript", "safety-critical", "assertion-density"],
+  "keywords": [
+    "eslint",
+    "eslintplugin",
+    "eslint-plugin",
+    "typescript",
+    "safety-critical",
+    "assertion-density"
+  ],
   "license": "MIT",
   "author": "David Kay",
   "type": "module",
@@ -12,7 +19,9 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",

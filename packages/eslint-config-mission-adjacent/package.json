@@ -1,8 +1,15 @@
 {
   "name": "eslint-config-mission-adjacent",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "ESLint flat config and tsconfig preset built from safety-critical coding standards: ESLint recommended, typescript-eslint strict-type-checked, a short list of core rules with published limits, and the mission-adjacent rules. Not certified for safety-critical use.",
-  "keywords": ["eslint", "eslintconfig", "eslint-config", "typescript", "flat-config", "safety-critical"],
+  "keywords": [
+    "eslint",
+    "eslintconfig",
+    "eslint-config",
+    "typescript",
+    "flat-config",
+    "safety-critical"
+  ],
   "license": "MIT",
   "author": "David Kay",
   "type": "module",
@@ -10,7 +17,10 @@
     ".": "./index.js",
     "./tsconfig": "./tsconfig.strict.json"
   },
-  "files": ["index.js", "tsconfig.strict.json"],
+  "files": [
+    "index.js",
+    "tsconfig.strict.json"
+  ],
   "scripts": {
     "build": "true",
     "test": "true",
@@ -22,7 +32,9 @@
     "vue-eslint-parser": ">=10.4.0"
   },
   "peerDependenciesMeta": {
-    "vue-eslint-parser": { "optional": true }
+    "vue-eslint-parser": {
+      "optional": true
+    }
   },
   "dependencies": {
     "@eslint/js": "catalog:",
