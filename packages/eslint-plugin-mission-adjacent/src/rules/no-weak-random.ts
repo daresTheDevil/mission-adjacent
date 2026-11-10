@@ -9,29 +9,14 @@
  * A proxy. It can't tell outcome code from UI code, and it misses Math reached
  * through an alias and every third-party PRNG.
  */
-import { ASTUtils } from '@typescript-eslint/utils';
 import type { TSESTree } from '@typescript-eslint/types';
 
+import { isGlobalNamed, memberName } from '../ast.js';
 import { createRule } from '../create-rule.js';
 
 export type Options = [Record<string, never>];
 
 export type MessageIds = 'weakRandom';
-
-/** The key of `obj.key`, `obj['key']` or `` obj[`key`] ``. Undefined when it can't be read. */
-function memberName(node: TSESTree.MemberExpression): string | undefined {
-  const key = node.property;
-  if (!node.computed) {
-    return key.type === 'Identifier' ? key.name : undefined;
-  }
-  if (key.type === 'Literal' && typeof key.value === 'string') {
-    return key.value;
-  }
-  if (key.type === 'TemplateLiteral' && key.expressions.length === 0) {
-    return key.quasis[0]?.value.cooked ?? undefined;
-  }
-  return undefined;
-}
 
 /** The key of `{ key }`, `{ key: x }` or `{ 'key': x }` in a pattern. */
 function patternKey(property: TSESTree.Property): string | undefined {
@@ -73,13 +58,8 @@ export const noWeakRandom = createRule<Options, MessageIds>({
   },
   defaultOptions: [{}],
   create(context) {
-    /** `Math` with nothing in scope declaring it. A local or a parameter named Math is someone else's. */
     function isGlobalMath(node: TSESTree.Node): boolean {
-      if (node.type !== 'Identifier' || node.name !== 'Math') {
-        return false;
-      }
-      const variable = ASTUtils.findVariable(context.sourceCode.getScope(node), node);
-      return variable === null || variable.defs.length === 0;
+      return isGlobalNamed(context.sourceCode, node, 'Math');
     }
 
     return {

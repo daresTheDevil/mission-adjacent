@@ -1,4 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/types';
+import { ASTUtils } from '@typescript-eslint/utils';
 import type { TSESLint } from '@typescript-eslint/utils';
 
 export function isNode(value: unknown): value is TSESTree.Node {
@@ -91,4 +92,32 @@ export function childrenOf(node: TSESTree.Node): TSESTree.Node[] {
     }
   }
   return children;
+}
+
+/** `name` with nothing in scope declaring it, so it's the global. A local or a parameter by that name is someone else's. */
+export function isGlobalNamed(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  node: TSESTree.Node,
+  name: string,
+): node is TSESTree.Identifier {
+  if (node.type !== 'Identifier' || node.name !== name) {
+    return false;
+  }
+  const variable = ASTUtils.findVariable(sourceCode.getScope(node), node);
+  return variable === null || variable.defs.length === 0;
+}
+
+/** The key of `obj.key`, `obj['key']` or `` obj[`key`] ``. Undefined when it can't be read. */
+export function memberName(node: TSESTree.MemberExpression): string | undefined {
+  const key = node.property;
+  if (!node.computed) {
+    return key.type === 'Identifier' ? key.name : undefined;
+  }
+  if (key.type === 'Literal' && typeof key.value === 'string') {
+    return key.value;
+  }
+  if (key.type === 'TemplateLiteral' && key.expressions.length === 0) {
+    return key.quasis[0]?.value.cooked ?? undefined;
+  }
+  return undefined;
 }
