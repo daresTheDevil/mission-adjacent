@@ -125,6 +125,27 @@ describe('problems', () => {
     });
   });
 
+  describe('once Go has a config', () => {
+    const resolvers = { go: { isOn: () => true, strict: [] } };
+
+    it('fails a core row with a TypeScript verdict and no Go verdict', () => {
+      expect(problems(table(row({ typescript: reviewOnly })), [], NO_CONFIGS, resolvers)).toEqual([
+        'X-1: has a TypeScript verdict and no Go verdict',
+      ]);
+    });
+
+    it('passes one with both', () => {
+      const both = row({ typescript: reviewOnly, go: reviewOnly });
+      expect(problems(table(both), [], NO_CONFIGS, resolvers)).toEqual([]);
+    });
+
+    it('leaves layer rows and Postgres-only rows alone', () => {
+      const layered: Row = { ...row({ typescript: reviewOnly }), layer: 'gaming' };
+      const migration = row({ postgres: reviewOnly });
+      expect(problems(table(layered, migration), [], NO_CONFIGS, resolvers)).toEqual([]);
+    });
+  });
+
   it('lets any stack name a lower rung', () => {
     const tested: LanguageVerdict = { ...reviewOnly, enforcedBy: [{ rung: 'review' }] };
     expect(problems(table(row({ python: tested })), [], NO_CONFIGS, {})).toEqual([]);

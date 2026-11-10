@@ -41,6 +41,18 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "partial",
+        "why": "No setjmp. goto exists, and nothing here flags it yet. A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. Only recursion with no way out is caught. `Fact(n-1)` and mutual recursion pass.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "revive-unconditional-recursion",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -61,6 +73,12 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "`for {}` is the unbounded form, and `for range ch` runs until someone closes the channel. Nothing checks a bound.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -76,6 +94,12 @@
         "why": "Objects, closures, strings and arrays all allocate, and the GC belongs to the engine. Bounded memory has to be measured, not linted.",
         "enforcedBy": [],
         "proxy": true
+      },
+      "go": {
+        "applies": "no",
+        "why": "Garbage collected, same as TypeScript. Allocation is implicit and escape analysis decides heap or stack.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -94,6 +118,19 @@
             "lint": "max-lines-per-function",
             "in": "default",
             "note": "off for test files"
+          }
+        ],
+        "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Language-neutral.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "funlen",
+            "in": "baseline",
+            "note": "60 lines, off for test files"
           }
         ],
         "proxy": true
@@ -117,6 +154,12 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Language-neutral. A guard clause that returns an error is the Go spelling. Nothing counts them.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -141,6 +184,18 @@
             "lint": "prefer-const",
             "in": "default",
             "note": "from strictTypeChecked"
+          }
+        ],
+        "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Block scoping, no hoisting. Package-level vars are the gap. gochecknoglobals lets through `Err*` errors, `_`, `version`, `regexp.MustCompile` results and `//go:embed`.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gochecknoglobals",
+            "in": "baseline"
           }
         ],
         "proxy": true
@@ -169,6 +224,29 @@
           },
           {
             "tsc": "strict"
+          }
+        ],
+        "proxy": true
+      },
+      "go": {
+        "applies": "partial",
+        "why": "The return half carries over, and `_ = f()` is the explicit discard. A dropped error is caught. A dropped non-error result is caught only for functions staticcheck knows are pure. The parameter half is mostly types.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "errcheck",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "nilerr",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "staticcheck",
+            "in": "baseline",
+            "note": "SA4017, a pure function's result dropped"
           }
         ],
         "proxy": true
@@ -202,6 +280,12 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "partial",
+        "why": "No preprocessor. `//go:build` is the conditional compilation, and nothing checks a constraint is justified. Review: \"Every `//go:build` constraint says why in a comment.\"",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -216,6 +300,18 @@
         "applies": "partial",
         "why": "No raw pointers, but references alias freely and every callback is a function pointer. The function-pointer ban can't be followed in normal TS.",
         "enforcedBy": [],
+        "proxy": true
+      },
+      "go": {
+        "applies": "partial",
+        "why": "No pointer arithmetic outside unsafe, and the spec says a package using unsafe \"must be vetted manually for type safety and may not be portable\". `**T` and function values are ordinary Go and nothing flags them.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G103",
+            "in": "strict"
+          }
+        ],
         "proxy": true
       }
     },
@@ -243,6 +339,33 @@
           }
         ],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Go has no warnings to turn on. Unused imports, variables and labels are compile errors. govet and staticcheck at zero issues is the Go version.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "govet",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "staticcheck",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "unused",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "ineffassign",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
       }
     },
     {
@@ -264,6 +387,19 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Language-neutral. My 60-line cap is far stricter.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "funlen",
+            "in": "baseline",
+            "note": "off for test files"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -281,6 +417,18 @@
           {
             "lint": "mission-adjacent/cyclomatic-complexity",
             "in": "spine"
+          }
+        ],
+        "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Language-neutral. gocyclo counts && and || as decisions, which only raises the score, so a pass here is a pass under AV 3.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gocyclo",
+            "in": "baseline"
           }
         ],
         "proxy": false
@@ -307,6 +455,31 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "The runtime checks bounds and nil. It doesn't check overflow or narrowing. Input from JSON or I/O still needs a real check.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G115",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G109",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G602",
+            "in": "baseline"
+          },
+          {
+            "rung": "review"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -327,6 +500,19 @@
           }
         ],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Language-neutral. A struct counts as one argument.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "revive-argument-limit",
+            "in": "baseline",
+            "note": "7"
+          }
+        ],
+        "proxy": false
       }
     },
     {
@@ -342,6 +528,12 @@
         "why": "Applies as written, but its own exception covers guard clauses. Power of 10 rule 1 says early error returns are fine. Not shipped (ADR 0006). The config README has an opt-in no-restricted-syntax selector.",
         "enforcedBy": [],
         "proxy": true
+      },
+      "go": {
+        "applies": "partial",
+        "why": "Applies as written, and its own exception covers guard clauses. `if err != nil { return err }` is how Go reads. Not shipped, same as TypeScript (ADR 0006).",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -371,6 +563,29 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "An `error` result is the returned error information.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "errcheck",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "nilerr",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "ineffassign",
+            "in": "baseline",
+            "note": "an err overwritten before it's checked"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -389,6 +604,18 @@
           {
             "lint": "mission-adjacent/no-unbounded-recursion",
             "in": "spine"
+          }
+        ],
+        "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. Only recursion with no way out is caught. `Fact(n-1)` and mutual recursion pass.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "revive-unconditional-recursion",
+            "in": "baseline"
           }
         ],
         "proxy": true
@@ -420,6 +647,12 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "no",
+        "why": "Every variable starts at \"the zero value for its type\" (Go spec, The zero value). A nil map or pointer panics, it doesn't read garbage.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -441,6 +674,18 @@
           }
         ],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Language-neutral. 0 and 1 are always allowed, and -1 gets through too.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "mnd",
+            "in": "strict"
+          }
+        ],
+        "proxy": false
       }
     },
     {
@@ -456,6 +701,12 @@
         "why": "TS has no pointer syntax. A reference is one level by construction, and nested properties aren't indirection in the C sense.",
         "enforcedBy": [],
         "proxy": true
+      },
+      "go": {
+        "applies": "partial",
+        "why": "No pointer arithmetic, but `***T` compiles. Nothing counts levels.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -495,6 +746,18 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "no",
+        "why": "\"Explicit conversions are required when different numeric types are mixed in an expression or assignment\" (Go spec, Numeric types). The compiler refuses anything else, and refuses an untyped constant that doesn't fit. gosec G115 goes further and flags explicit narrowing.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G115",
+            "in": "baseline"
+          }
+        ],
+        "proxy": false
       }
     },
     {
@@ -517,6 +780,12 @@
             "tsc": "allowUnusedLabels=false"
           }
         ],
+        "proxy": false
+      },
+      "go": {
+        "applies": "partial",
+        "why": "Labels serve break, continue and goto. A switch has no labels. With goto banned, they only break out of nested loops, which AV 189 allows. Nothing checks which.",
+        "enforcedBy": [],
         "proxy": false
       }
     },
@@ -541,6 +810,12 @@
           }
         ],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "goto exists. The spec only stops it jumping into a block or over a declaration. Nothing here flags it yet.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -562,6 +837,18 @@
           }
         ],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Go has no enum type. exhaustive treats a named type with constants in its package as one. A default counts, as AV 194 allows.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "exhaustive",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -577,6 +864,12 @@
         "why": "Same as Power of 10 rule 3. Allocation is implicit and the GC is the engine's.",
         "enforcedBy": [],
         "proxy": true
+      },
+      "go": {
+        "applies": "no",
+        "why": "Same as Power of 10 rule 3. Garbage collected.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -592,6 +885,12 @@
         "why": "number is an IEEE-754 double on every engine. There's no platform-sized type to replace.",
         "enforcedBy": [],
         "proxy": true
+      },
+      "go": {
+        "applies": "partial",
+        "why": "`int`, `uint` and `uintptr` are 32 or 64 bits by platform. Fixed-size types exist. Banning `int` would fire on every loop counter, so nothing does.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -617,6 +916,24 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Same idea. `_ = f()` is the Go discard.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "errcheck",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "staticcheck",
+            "in": "baseline",
+            "note": "SA4017"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -631,6 +948,23 @@
         "applies": "partial",
         "why": "No fixed-width ints, but number loses integer precision past 2^53, bitwise ops wrap at 32 bits and typed arrays wrap on store.",
         "enforcedBy": [],
+        "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Signed and unsigned overflow both wrap. \"Overflow does not cause a run-time panic\" (Go spec, Integer overflow). gosec sees conversions only. `a++` past `math.MaxInt32` passes.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G115",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G109",
+            "in": "baseline"
+          }
+        ],
         "proxy": true
       }
     },
@@ -650,6 +984,18 @@
           {
             "lint": "mission-adjacent/no-unbounded-recursion",
             "in": "spine"
+          }
+        ],
+        "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Same stack-depth problem as JSF AV 119.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "revive-unconditional-recursion",
+            "in": "baseline"
           }
         ],
         "proxy": true
@@ -676,6 +1022,12 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "no",
+        "why": "Same as JSF AV 142. Zero values.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -697,6 +1049,12 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "no",
+        "why": "Garbage collected, and there's no delete. Bodies, rows and files still need a deferred Close, and bodyclose, sqlclosecheck and rowserrcheck check those. They ship as mine, since this rule is about new and delete.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -712,6 +1070,12 @@
         "why": "Same as Power of 10 rule 3. JS has no non-allocating phase to move allocation into.",
         "enforcedBy": [],
         "proxy": true
+      },
+      "go": {
+        "applies": "no",
+        "why": "Same as Power of 10 rule 3.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -735,6 +1099,23 @@
             "lint": "prefer-const",
             "in": "default",
             "note": "from strictTypeChecked"
+          }
+        ],
+        "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Language-neutral.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "revive-modifies-parameter",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "govet-shadow",
+            "in": "strict"
           }
         ],
         "proxy": true
@@ -762,6 +1143,18 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "partial",
+        "why": "Errors are values, so checking them carries over. No errno. math returns NaN or Inf instead of failing.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "errcheck",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -783,6 +1176,12 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Goroutines share memory. govet's copylocks catches a lock passed by value, a different rule. Review: \"Every Lock has its deferred Unlock on the next line, in the same function.\"",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -798,6 +1197,12 @@
         "why": "Any language with Boolean decisions. && || ?? and optional chaining all add conditions.",
         "enforcedBy": [],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Any language with Boolean decisions. `go test -cover` measures statements, not MC/DC.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -816,6 +1221,19 @@
             "lint": "mission-adjacent/cyclomatic-complexity",
             "in": "spine",
             "note": "ships at 20; needs max: 15 to match"
+          }
+        ],
+        "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Language-neutral metric.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gocyclo",
+            "in": "baseline",
+            "note": "ships at 20; needs min-complexity: 15 to match"
           }
         ],
         "proxy": false
@@ -1685,6 +2103,13 @@
     }
   ],
   "notFromAStandard": {
+    "golangci-lint/bodyclose": "Mine: what gets opened gets closed. An HTTP body left open leaks the connection. AUTOSAR A18-5-2 is the nearest rule, and it's about new and delete.",
+    "golangci-lint/errorlint": "Mine. `err == ErrX` misses a wrapped ErrX, so the check passes and the error goes unhandled.",
+    "golangci-lint/forcetypeassert": "Mine. `x.(T)` without the ok panics on the wrong type. Same idea as TypeScript's no-unsafe-type-assertion in loud.",
+    "golangci-lint/gocognit": "Cognitive Complexity at 15, Sonar's number, same as TypeScript's cognitive-complexity. No safety standard defines it.",
+    "golangci-lint/nolintlint": "Mine. A //nolint has to name the linter and say why, so a reviewer can tell what was waved through.",
+    "golangci-lint/rowserrcheck": "Mine, same as bodyclose. `rows.Err()` is the only place an error mid-iteration shows up.",
+    "golangci-lint/sqlclosecheck": "Mine, same as bodyclose. Rows and statements left open hold a database connection.",
     "mission-adjacent/cognitive-complexity": "Campbell's Cognitive Complexity, with Sonar's default of 15. No safety standard defines it. It ships because plain cyclomatic complexity can't tell a flat run of defaults from real nesting, and the message says whose number it is.",
     "squawk/adding-required-field": "squawk's default. A new NOT NULL column with no default fails on a table with rows, and old code's inserts fail once it's there. Postgres reports both, but no manual page says to avoid it.",
     "squawk/ban-alter-identity": "Not in the manual. It's a deploy rule: code that's still running inserts the way it did before, and changing identity can make those inserts fail. squawk's default.",

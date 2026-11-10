@@ -281,7 +281,8 @@ claim conformance to none of them.
 [`docs/applicability.md`](docs/applicability.md) goes rule by rule: page number,
 whether it applies to each stack, and what here enforces it. CI fails if that
 table names a rule that's off, or if a rule strict runs has neither a row nor a
-reason it has none. For Postgres it runs squawk on each rule's sample to check.
+reason it has none. For Postgres and Go it runs squawk or golangci-lint on each
+rule's sample to check.
 
 - [Power of 10](https://spinroot.com/gerard/pdf/P10.pdf) (Holzmann, IEEE
   Computer 39(6), June 2006). Ten rules for safety-critical code from NASA/JPL's

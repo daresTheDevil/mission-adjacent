@@ -240,6 +240,11 @@ export function problems(
     if (stacks.length === 0) {
       found.push(`${row.id}: names no stack`);
     }
+    // There are no Go layers yet, so only core rows need a Go verdict.
+    const languageRow = row.layer === undefined && row.typescript !== undefined;
+    if (resolvers.go !== undefined && languageRow && row.go === undefined) {
+      found.push(`${row.id}: has a TypeScript verdict and no Go verdict`);
+    }
     for (const [stack, verdict] of stacks) {
       found.push(
         ...(stack === 'typescript'

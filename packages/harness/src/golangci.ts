@@ -10,6 +10,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Rigor } from './applicability.js';
+import { readSamples } from './samples.js';
 import type { Sample } from './samples.js';
 
 // Same depth from src/ and dist/, so this works built or under tsx.
@@ -110,6 +111,15 @@ export function lintSamples(samples: readonly Sample[], config: string): Map<str
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** The sample folders whose bad sample fires its linter or rule under `rigor`'s config. */
+export function firingFolders(rigor: Rigor): Set<string> {
+  const bad = readSamples(SAMPLES_DIR, '.go').filter((sample) => sample.kind === 'bad');
+  const issues = lintSamples(bad, configFor(rigor));
+  const fires = (sample: Sample): boolean =>
+    (issues.get(sample.path) ?? []).some((issue) => hits(targetOf(sample.rule), issue));
+  return new Set(bad.filter(fires).map((sample) => sample.rule));
 }
 
 function issuesByPath(dir: string, json: string): Map<string, Issue[]> {

@@ -15,6 +15,8 @@ import plugin from 'eslint-plugin-mission-adjacent';
 
 import { problems, render, toolRuleId } from './applicability.js';
 import type { ResolvedRules, Rigor, StackResolver, Table } from './applicability.js';
+import { requiredFolders } from './go-config.js';
+import { configFor as goConfigFor, enabledLinters, firingFolders } from './golangci.js';
 import { firesOnSample, sampledRules } from './squawk.js';
 
 const docs = fileURLToPath(new URL('../../../docs/', import.meta.url));
@@ -52,6 +54,28 @@ function postgresResolver(): StackResolver {
   };
 }
 
+/**
+ * Go works like Postgres: a rule is on at a rigor when its bad sample fires
+ * under that rigor's config. Rule names are sample folders, like `gosec-G115`.
+ * What strict runs comes from the config, so a linter with no sample still
+ * needs a row.
+ */
+function goResolver(): StackResolver {
+  const firing = new Map<Rigor, Set<string>>();
+  const firingAt = (rigor: Rigor): Set<string> => {
+    const known = firing.get(rigor) ?? firingFolders(rigor);
+    firing.set(rigor, known);
+    return known;
+  };
+  const strict = goConfigFor('strict');
+  return {
+    isOn: (tool, rule, rigor) => tool === 'golangci-lint' && firingAt(rigor).has(rule),
+    strict: requiredFolders(enabledLinters(strict), readFileSync(strict, 'utf8')).map((folder) =>
+      toolRuleId('golangci-lint', folder),
+    ),
+  };
+}
+
 async function main(): Promise<number> {
   // Not validated. A file with the wrong shape fails later with a worse error,
   // or renders `undefined` into the table.
@@ -64,8 +88,9 @@ async function main(): Promise<number> {
     // Same for a layer: it's spread after the default.
     gaming: await resolve([...config, ...gaming]),
   };
-  // Go and Python ship no config yet, so neither can name a tool rule.
-  const found = problems(table, Object.keys(plugin.rules), configs, { postgres: postgresResolver() });
+  // Python ships no config yet, so it can't name a tool rule.
+  const resolvers = { postgres: postgresResolver(), go: goResolver() };
+  const found = problems(table, Object.keys(plugin.rules), configs, resolvers);
   if (found.length > 0) {
     console.error('docs/applicability.json disagrees with the code:');
     for (const problem of found) {

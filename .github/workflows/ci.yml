@@ -80,7 +80,8 @@ jobs:
         run: pnpm type-coverage
 
       # docs/applicability.md is generated, and every row is checked against the
-      # plugin, config or squawk rule it names. Needs squawk from pnpm install.
+      # plugin, config, squawk or golangci-lint rule it names. Needs squawk from
+      # pnpm install and Go from above.
       - name: Applicability table
         run: pnpm --filter harness check:applicability
 
