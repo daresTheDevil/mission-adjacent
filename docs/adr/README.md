@@ -20,3 +20,4 @@ holds the decision: `type-system`, `static-lint`, `property-test`,
 | [0009](0009-core-rules-the-config-turns-on.md) | Which core ESLint rules the config turns on | static-lint |
 | [0010](0010-every-stack-copied-in-with-a-rigor.md) | Every stack I ship, copied into each repo with a rigor | review (scope), static-lint |
 | [0011](0011-industry-rules-go-in-opt-in-layers.md) | Industry rules go in opt-in layers, separate from rigor | static-lint, review (what earns a layer) |
+| [0012](0012-go-lint-delivery-and-freezing.md) | Go: golangci-lint through go tool, frozen by commit, no autofix | static-lint, review (the choices) |
