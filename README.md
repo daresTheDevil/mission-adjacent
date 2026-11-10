@@ -176,7 +176,7 @@ from growing.
 
 ## The rules
 
-Eight rules in `eslint-plugin-mission-adjacent`. Each has a doc in
+Nine rules in `eslint-plugin-mission-adjacent`. Each has a doc in
 [`packages/eslint-plugin-mission-adjacent/docs/rules/`](packages/eslint-plugin-mission-adjacent/docs/rules/).
 
 | Rule | Comes from | In | What it flags |
@@ -189,6 +189,7 @@ Eight rules in `eslint-plugin-mission-adjacent`. Each has a doc in
 | `must-use-result` | JSF AV 115, AUTOSAR A0-1-2, Power of 10 rule 7 | default | A dropped `Result`. `void` says you meant it. |
 | `require-using` | AUTOSAR A18-5-2, JPL D-60411 rule 9, stretched | default | A disposable local that nothing releases or hands on. `using` releases it. |
 | `no-weak-random` | GLI-19 §5.3.1, NV TS1 §1.400(2)(b), 25 CFR 547.14(c)(1) | gaming | Reading `Math.random`. A proxy: it can't tell outcome code from UI code. |
+| `no-modulo-bias` | 25 CFR 547.14(f)(2), (f)(4), GLI-19 §5.2.3(a) | gaming | `%` and multiply-and-floor on bits from `getRandomValues` or `randomBytes`. A proxy: bits passed through a function get past it. |
 
 `must-use-result` and `require-using` need type information.
 
@@ -241,7 +242,7 @@ rigor, never in the core configs
 Gaming is the first. [`docs/applicability.md`](docs/applicability.md) has 16
 gaming rows under "Gaming layer": RNG, money arithmetic, what ships, data
 integrity and audit logs. Four of them point at rules every repo already runs.
-RNG-1 is enforced by `no-weak-random`, the layer's first rule. Most of the rest
+RNG-1 is enforced by `no-weak-random` and RNG-2 by `no-modulo-bias`. Most of the rest
 are review rows, with the wording a reviewer checks.
 
 For TypeScript, the layer is the config's `gaming` export. It's off unless you
@@ -257,7 +258,7 @@ export default [
 ];
 ```
 
-`no-modulo-bias` and `install.sh --layer gaming` are not built yet.
+`install.sh --layer gaming` is not built yet.
 [`docs/research/gaming-standards.md`](docs/research/gaming-standards.md) says what
 each source requires and what it doesn't.
 
@@ -365,7 +366,7 @@ The harness checks. CI runs all but the last. Details in
 
 - Go and Python configs.
 - `sqlc vet` in strict Postgres.
-- The gaming layer's `no-modulo-bias` and `install.sh --layer`.
+- `install.sh --layer gaming`.
 - `no-unbounded-collection-growth`: flag `Map.set`, `push` and
   `addEventListener` with nothing that evicts or removes. A proxy. After that, a
   property-test helper for the loop bounds `bounded-loops` can't see.

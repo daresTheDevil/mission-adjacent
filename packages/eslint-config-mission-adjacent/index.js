@@ -231,5 +231,7 @@ export const gaming = defineConfig({
   rules: {
     // GLI-19 v4.0 §5.3.1, NV TS1 §1.400(2)(b), 25 CFR 547.14(c)(1).
     'mission-adjacent/no-weak-random': 'error',
+    // 25 CFR 547.14(f)(2), (f)(4), GLI-19 v4.0 §5.2.3(a).
+    'mission-adjacent/no-modulo-bias': 'error',
   },
 });

@@ -1352,9 +1352,14 @@
       "layer": "gaming",
       "typescript": {
         "applies": "yes",
-        "why": "x % n on random bits is biased unless n divides the range. The gaming layer's no-modulo-bias will flag it, as a proxy. Until then, review: \"Ranges come from crypto.randomInt, not % or Math.floor on random bytes.\"",
-        "enforcedBy": [],
-        "proxy": false
+        "why": "x % n on random bits is biased unless n divides the range. no-modulo-bias flags % and multiply-and-floor on bits from getRandomValues or randomBytes. Bits passed through a function or a let get past it, so review still checks: \"Ranges come from crypto.randomInt, not % or Math.floor on random bytes.\"",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/no-modulo-bias",
+            "in": "gaming"
+          }
+        ],
+        "proxy": true
       },
       "postgres": {
         "applies": "yes",

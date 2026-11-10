@@ -83,8 +83,8 @@ export default defineConfig(
 ```
 
 `gaming` is the gaming layer. It's off unless you spread it after the rest, and
-it has no `files`, so it reaches `.vue` too. Today it's one rule,
-`no-weak-random`. See
+it has no `files`, so it reaches `.vue` too. Today that's
+`no-weak-random` and `no-modulo-bias`. See
 [ADR 0011](https://github.com/daresTheDevil/mission-adjacent/blob/main/docs/adr/0011-industry-rules-go-in-opt-in-layers.md).
 
 ```js
