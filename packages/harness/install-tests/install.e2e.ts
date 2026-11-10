@@ -161,6 +161,16 @@ describe('a new repo', () => {
     expect(existsSync(join(dir, 'mission-adjacent.eslint.mjs'))).toBe(false);
     expect(run.out).toContain('Install squawk 2.70.0 yourself');
   });
+
+  it('installs when .gitignore un-ignores the tarballs', () => {
+    // git check-ignore -v exits 0 on a matching ! pattern too.
+    const dir = scratch({ typescript: true, files: { '.gitignore': 'node_modules/\n*.tgz\n!vendor/mission-adjacent/*.tgz\n' } });
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(sh(dir, 'git', ['status', '--porcelain', '--untracked-files=all']).out).toMatch(
+      /vendor\/mission-adjacent\/eslint-plugin-mission-adjacent-.*\.tgz/,
+    );
+  });
 });
 
 describe('a pnpm 10 repo with overrides in package.json', () => {

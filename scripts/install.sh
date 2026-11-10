@@ -182,14 +182,16 @@ done
 # A path .gitignore hides would be left out of the commit, and the next clean
 # pnpm install would fail on a file: dependency that isn't there. Tracked files
 # don't count, so a rerun over an earlier install passes.
+# Decide with -q: -v also exits 0 when the matching pattern is a ! negation.
 check_not_ignored() {
   local path=$1 hit status=0 add
-  hit=$(git check-ignore -v -- "$path") || status=$?
+  git check-ignore -q -- "$path" || status=$?
   case $status in
     0) ;;
     1) return 0 ;;
     *) die "git check-ignore failed on $path" ;;
   esac
+  hit=$(git check-ignore -v -- "$path") || die "git check-ignore failed on $path"
   add=$path
   case $path in
     *.tgz) add="$VENDOR/*.tgz" ;;
