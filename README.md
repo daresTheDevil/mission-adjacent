@@ -375,7 +375,7 @@ The harness checks. CI runs all but the last. Details in
 
 ## Not built yet
 
-- Go and Python configs.
+- Go and Python configs. [`docs/research/go.md`](docs/research/go.md) has the reading for Go.
 - `sqlc vet` in strict Postgres.
 - `no-unbounded-collection-growth`: flag `Map.set`, `push` and
   `addEventListener` with nothing that evicts or removes. A proxy. After that, a
