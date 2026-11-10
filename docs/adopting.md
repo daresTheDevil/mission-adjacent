@@ -85,13 +85,23 @@ An update can bring new rules. If your ESLint config is wired in, the rerun free
 
 ## Postgres
 
-squawk reads `.squawk.toml` from the repo root. Neither config sets a Postgres version, and a rerun would replace one if you did, so pass it on the command line:
+squawk reads `.squawk.toml` from the repo root. Neither config sets a Postgres version, and a rerun would replace one if you did, so pass it on the command line. Run one command per migrations folder, with the version of the database that folder deploys to:
 
 ```sh
-pnpm exec squawk --pg-version=17 migrations/*.sql
+pnpm exec squawk --pg-version=14 db/app/*.sql
+pnpm exec squawk --pg-version=18 --assume-in-transaction db/reports/*.sql
 ```
 
-Some rules depend on it. `prefer-repack` only fires from 19.
+Some rules depend on the version. `prefer-repack` only fires from 19.
+
+Pass `--assume-in-transaction` for a folder whose migration tool wraps each file in a transaction. Without it, squawk only knows a file runs in a transaction when the file says `BEGIN`, so `CREATE INDEX CONCURRENTLY` passes the lint and fails at deploy.
+
+What squawk 2.70.0 can't see:
+
+- psql variables like `:'name'`. They're a syntax error, and squawk checks nothing after the first one in that file. The file fails until you `--exclude-path` it, and then nothing in it is checked.
+- SQL built at run time, by psql's `\gexec` or `EXECUTE` in a `DO` block. squawk checks the statement that builds it, not what it builds. A `CREATE INDEX` without `CONCURRENTLY` built either way passes.
+
+Both go to review.
 
 Adding a constraint always trips one rule. `prefer-robust-stmts` wants every statement safe to rerun, and `ADD CONSTRAINT` has no `IF NOT EXISTS`. The usual guard, `DROP CONSTRAINT IF EXISTS` first, trips `ban-drop-constraint`. Keep both rules on and mark the add:
 

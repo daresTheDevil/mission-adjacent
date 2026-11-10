@@ -225,11 +225,15 @@ it uses. Those are listed under "Not from any standard" with a reason each.
 [`docs/research/postgres.md`](docs/research/postgres.md) has the reading behind
 both lists.
 
-Pass the Postgres version on the command line, since some rules depend on it:
+Pass the Postgres version on the command line, since some rules depend on it.
+Run one command per migrations folder when they deploy to different versions:
 
 ```sh
 pnpm exec squawk --pg-version=17 migrations/*.sql
 ```
+
+[`docs/adopting.md`](docs/adopting.md#postgres) covers transactions and what
+squawk can't see.
 
 `sqlc vet` in strict is planned and not built.
 

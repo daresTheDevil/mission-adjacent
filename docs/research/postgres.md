@@ -216,3 +216,5 @@ Three gaps are worth knowing:
 - `prefer-repack` is silent on 18.
 
 The first is a late error, since Postgres rejects the rest inside a transaction anyway. The second is a silent rewrite under ACCESS EXCLUSIVE, rare because the domain itself gets flagged. The third leaves `VACUUM FULL` and `CLUSTER` to review until 19 ships.
+
+Two more come from what squawk can read, not from its rules. Both were seen on 2.70.0. A psql variable like `:'name'` is a syntax error, and nothing after it in that file is checked. SQL built at run time, by `\gexec` or `EXECUTE` in a `DO` block, isn't checked at all. [adopting.md](../adopting.md#postgres) says what to do about each.
