@@ -17,6 +17,7 @@ const root = (path: string): string => fileURLToPath(new URL(`../../../${path}`,
 
 export const SAMPLES_DIR = root('samples/go');
 const MODFILE = root('configs/go/golangci-lint.mod');
+const GOLANGCI_LINT = 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint';
 
 export function configFor(rigor: Rigor): string {
   return root(`configs/go/${rigor}.golangci.yml`);
@@ -50,7 +51,8 @@ export function hits(target: Target, issue: Issue): boolean {
 }
 
 function golangci(cwd: string, args: string[]): string {
-  const run = spawnSync('go', ['tool', `-modfile=${MODFILE}`, 'golangci-lint', ...args], {
+  // The same command the installer tells a repo to run.
+  const run = spawnSync('go', ['run', '-mod=readonly', `-modfile=${MODFILE}`, GOLANGCI_LINT, ...args], {
     cwd,
     encoding: 'utf8',
   });

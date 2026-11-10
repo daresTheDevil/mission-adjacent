@@ -1,7 +1,7 @@
-# 0012. Go: golangci-lint through go tool, frozen by commit, no autofix
+# 0012. Go: golangci-lint pinned in its own modfile, frozen by commit, no autofix
 
 Date: 2026-11-10
-Status: accepted
+Status: accepted. Amended 2026-11-10: `go run` instead of `go tool`, see Delivery.
 Enforceability: static-lint (the configs and the pin), review (the choices)
 
 ## Context
@@ -16,7 +16,8 @@ Enforceability: static-lint (the configs and the pin), review (the choices)
 
 ## Decision
 
-- Delivery. The installer writes `golangci-lint.mod` and `golangci-lint.sum` pinning golangci-lint by tag. CI runs `go tool -modfile=golangci-lint.mod golangci-lint run ./...` from the repo root. The target's own `go.mod` never gets golangci-lint's dependencies. It builds with the target's Go, which has to be 1.26 or later.
+- Delivery. The installer writes `golangci-lint.mod` and `golangci-lint.sum` pinning golangci-lint by tag. CI runs `go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...` from the repo root. The target's own `go.mod` never gets golangci-lint's dependencies. It builds with the target's Go, which has to be 1.26 or later.
+- Not `go tool`, which this ADR first said. `go tool` takes no `-mod` and ignores it in `GOFLAGS`, so in any repo with a `vendor/` folder it fails with "inconsistent vendoring" before golangci-lint starts. `go run -mod=readonly` ignores `vendor/` for the build, lints the repo's vendored packages as they are, and fails if the sum file doesn't match. Same modfile, same 207 modules. Seen on Go 1.27.4.
 - Freezing. On the first Go install, the installer records HEAD in the stamp and writes `issues.new-from-rev` with it. Only lines changed since then are linted. A rerun carries the commit over. Moving it is a reviewed change, and a check fails when it moves outside an installer run, like `check-suppressions.ts` does for counts.
 - No autofix. The installer never runs `--fix` on Go code, and no shipped config sets `issues.fix`. Frozen lines stay frozen whether they're fixed or not, so the freeze doesn't need it.
 - Rigor. Go baseline matches TypeScript baseline: everything that catches wrong results, plus function length (funlen 60), complexity (gocyclo, gocognit), parameter count (revive argument-limit 7), globals (gochecknoglobals) and parameter reassignment (revive modifies-parameter). Strict adds what `loud` adds for TypeScript: magic numbers, forced type assertions, error comparisons, shadowing, `unsafe`. The "wrong results" line in 0010 stays the rule for review rows.
@@ -24,7 +25,7 @@ Enforceability: static-lint (the configs and the pin), review (the choices)
 
 ## Alternatives
 
-- The release binary with a sha256 per platform. golangci-lint's own advice. Rejected as the default: CI has to reach github.com, the repo carries one hash per platform, and the binary breaks the day a repo moves to a newer Go than it was built with. It's the fallback when `go tool` causes trouble, and switching only touches the installer.
+- The release binary with a sha256 per platform. golangci-lint's own advice. Rejected as the default: CI has to reach github.com, the repo carries one hash per platform, and the binary breaks the day a repo moves to a newer Go than it was built with. It's the fallback when `go run` causes trouble, and switching only touches the installer.
 - golangci-lint's `install.sh`. Rejected. It pins a version and checks the download against a checksum file from the same release, which catches corruption, not a replaced release.
 - Docker. Rejected. Pins well by digest, but needs containers in CI and covers Linux only.
 - `go install` into the target's `go.mod` or a shared `tool` block. Rejected. golangci-lint's dependencies would mix with the target's.

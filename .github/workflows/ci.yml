@@ -71,7 +71,7 @@ jobs:
           cache: false
 
       # golangci-lint is pinned in configs/go/golangci-lint.mod and built by go
-      # tool on first use, about a minute of CPU.
+      # run on first use, about a minute of CPU.
       - name: Verify Go samples
         run: pnpm --filter harness verify:go
 

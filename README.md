@@ -355,10 +355,11 @@ The rest of the repo:
 
 - `configs/postgres/`: the two squawk configs.
 - `configs/go/`: the two golangci-lint configs, and `golangci-lint.mod` pinning
-  golangci-lint for `go tool`.
+  golangci-lint for `go run -modfile`.
 - `samples/<stack>/<rule>/`: a `bad` file each rule has to catch, and sometimes a
-  `good` one it has to leave alone. `typescript/` and `postgres/` so far, plus
-  `typescript-gaming/` for the layer.
+  `good` one it has to leave alone. `typescript/`, `postgres/` and `go/` so far,
+  plus `typescript-gaming/` for the layer. Go samples are named `<linter>` or
+  `<linter>-<rule>`.
 - `scripts/install.sh` and `scripts/install-edit.mjs`: the installer.
   `scripts/build-release.sh <tag> <dir>` builds the folder a release uploads.
 - `docs/research/`: what I read for each stack and layer, with dates and page

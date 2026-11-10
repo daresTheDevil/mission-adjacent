@@ -52,8 +52,8 @@ Each sample is copied into its own package in a scratch module, so a bad and a
 good sample can't see each other. It also fails when strict turns on a linter
 or rule with no folder, or a folder names something strict doesn't run.
 
-golangci-lint is pinned in `configs/go/golangci-lint.mod` and built by `go tool`
-the first time, which needs Go 1.26 or later and the module proxy.
+golangci-lint is pinned in `configs/go/golangci-lint.mod` and built by
+`go run -mod=readonly -modfile=...` the first time, which needs Go 1.26 or later and the module proxy.
 
 ## `test:install`
 
