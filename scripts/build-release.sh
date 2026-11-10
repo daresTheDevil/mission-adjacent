@@ -53,7 +53,7 @@ for layer in $layers; do
     die "the config doesn't export the $layer layer"
 done
 
-cp "$root/scripts/install.sh" "$root/scripts/install-edit.mjs" "$out/"
+cp "$root/scripts/install.sh" "$root/scripts/install-edit.mjs" "$root/scripts/check-go-freeze.sh" "$out/"
 cp "$root/configs/postgres/baseline.squawk.toml" "$root/configs/postgres/strict.squawk.toml" "$out/"
 cp "$root/configs/go/baseline.golangci.yml" "$root/configs/go/strict.golangci.yml" \
   "$root/configs/go/golangci-lint.mod" "$root/configs/go/golangci-lint.sum" "$out/"

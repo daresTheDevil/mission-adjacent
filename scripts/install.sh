@@ -23,6 +23,7 @@ ESLINT_FILE=mission-adjacent.eslint.mjs
 GOLANGCI_FILE=.golangci.yml
 GOLANGCI_MOD=golangci-lint.mod
 GOLANGCI_SUM=golangci-lint.sum
+GO_FREEZE_CHECK=check-go-freeze.sh
 # go run, not go tool: go tool ignores -mod, so it refuses any repo with a
 # vendor/ folder. readonly fails on a sum file that doesn't match.
 GOLANGCI_RUN="go run -mod=readonly -modfile=$GOLANGCI_MOD github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
@@ -68,6 +69,24 @@ check_golangci_config_is_ours() {
   if [ -f "$GOLANGCI_FILE" ] && ! head -n 1 "$GOLANGCI_FILE" | grep -q '^# mission-adjacent '; then
     die "$GOLANGCI_FILE is already there and isn't from this installer. Move what you need out of it, delete it and rerun"
   fi
+}
+
+# The commit golangci-lint diffs against, so only lines changed since then are
+# linted. The first Go install pins HEAD. Reruns keep it, since moving it
+# freezes whatever changed in between.
+go_freeze_commit() {
+  local commit=$stamped_go_from
+  if [ -z "$commit" ]; then
+    git rev-parse --verify --quiet 'HEAD^{commit}' || die "the repo has no commits. Commit something first, the freeze pins HEAD"
+    return
+  fi
+  case $commit in
+    *[!0-9a-f]*) die "$stamp_read has go-from=$commit, which isn't a commit hash" ;;
+  esac
+  [ ${#commit} -eq 40 ] || die "$stamp_read has go-from=$commit, which isn't a full commit hash"
+  git cat-file -e "$commit^{commit}" 2>/dev/null ||
+    die "$stamp_read pins the Go freeze to $commit, and that commit isn't in this repo. If history was rewritten, delete go-from from $stamp_read and rerun to freeze at HEAD"
+  echo "$commit"
 }
 
 tag=''
@@ -146,12 +165,14 @@ fi
 
 stamped_rigor=''
 stamped_layers=''
+stamped_go_from=''
 if [ -n "$stamp_read" ]; then
   read -r stamped_name _stamped_tag stamped_rigor stamped_rest <"$stamp_read" || true
   [ "${stamped_name:-}" = mission-adjacent ] || die "$stamp_read isn't a mission-adjacent stamp"
   for field in ${stamped_rest:-}; do
     case $field in
       layers=*) stamped_layers=$(echo "${field#layers=}" | tr ',' ' ') ;;
+      go-from=*) stamped_go_from=${field#go-from=} ;;
     esac
   done
 fi
@@ -198,6 +219,7 @@ if [ -f go.mod ]; then
   command -v go >/dev/null || die "found go.mod but no go on PATH"
   check_go_version "$(go env GOVERSION)"
   check_golangci_config_is_ours
+  go_from=$(go_freeze_commit)
 fi
 
 work=$(mktemp -d)
@@ -224,9 +246,11 @@ for file in "$plugin" "$config" install-edit.mjs "$rigor.squawk.toml"; do
   [ -f "$release/$file" ] || die "release $tag has no $file"
 done
 if $golang; then
-  for file in "$rigor.golangci.yml" "$GOLANGCI_MOD" "$GOLANGCI_SUM"; do
+  for file in "$rigor.golangci.yml" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$GO_FREEZE_CHECK"; do
     [ -f "$release/$file" ] || die "release $tag has no $file"
   done
+  [ "$(grep -c '^issues:$' "$release/$rigor.golangci.yml")" -eq 1 ] ||
+    die "release $tag's $rigor.golangci.yml has no single issues: block to put the freeze in"
 fi
 available=$(manifest layers)
 for layer in $layers; do
@@ -261,7 +285,7 @@ check_not_ignored() {
 check_not_ignored "$STAMP_FILE"
 check_not_ignored .squawk.toml
 if $golang; then
-  for path in "$GOLANGCI_FILE" "$GOLANGCI_MOD" "$GOLANGCI_SUM"; do
+  for path in "$GOLANGCI_FILE" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$DIR/$GO_FREEZE_CHECK"; do
     check_not_ignored "$path"
   done
 fi
@@ -286,7 +310,11 @@ if [ -n "$layers" ]; then
   stamp="$stamp layers=$(echo "$layers" | tr ' ' ',')"
 fi
 mkdir -p "$DIR"
-printf '%s\n' "$stamp" >"$STAMP_FILE"
+if $golang; then
+  printf '%s go-from=%s\n' "$stamp" "$go_from" >"$STAMP_FILE"
+else
+  printf '%s\n' "$stamp" >"$STAMP_FILE"
+fi
 {
   printf '# %s\n' "$stamp"
   cat "$release/$rigor.squawk.toml"
@@ -383,9 +411,17 @@ freeze() {
 if $golang; then
   {
     printf '# %s\n' "$stamp"
-    cat "$release/$rigor.golangci.yml"
+    awk -v pin="$go_from" '
+      { print }
+      /^issues:$/ {
+        print "  # Existing problems are frozen: only lines changed since this commit are"
+        print "  # linted. install.sh keeps it, and check-go-freeze.sh fails if it moves."
+        print "  new-from-rev: " pin
+      }
+    ' "$release/$rigor.golangci.yml"
   } >"$GOLANGCI_FILE"
   cp "$release/$GOLANGCI_MOD" "$release/$GOLANGCI_SUM" .
+  cp "$release/$GO_FREEZE_CHECK" "$DIR/"
   echo "Building golangci-lint."
   # shellcheck disable=SC2086 # GOLANGCI_RUN is a command line, split on purpose.
   $GOLANGCI_RUN version >"$work/golangci-version.log" 2>&1 || {
@@ -441,7 +477,8 @@ echo
 echo "Installed $stamp."
 if $golang; then
   echo "Lint Go with: $GOLANGCI_RUN run ./..."
-  echo "Existing Go problems aren't frozen yet. Expect the first run to list them."
+  echo "Existing Go problems are frozen at $go_from. CI needs full history to see that commit."
+  echo "Check the pin in CI with: $DIR/$GO_FREEZE_CHECK --base origin/main"
 fi
 if ! $typescript; then
   echo "No package.json, so squawk isn't installed. Install squawk $(manifest squawk-cli) yourself."

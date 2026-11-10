@@ -76,7 +76,8 @@ depend on. Either way, what's already there gets frozen, not fixed.
 
 `scripts/install.sh` copies one tagged release into a repo: the packed plugin and
 config, a generated `mission-adjacent.eslint.mjs`, `.squawk.toml`, and a stamp
-with the tag and rigor. Nothing comes from npm. Download it outside the repo, since it refuses to run on a dirty tree.
+with the tag and rigor. In a Go module it also writes `.golangci.yml` and pins
+golangci-lint. Nothing comes from npm. Download it outside the repo, since it refuses to run on a dirty tree.
 
 ```sh
 dir=$(mktemp -d)
@@ -84,13 +85,13 @@ gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern insta
 bash "$dir/install.sh" v0.1.0 --rigor baseline
 ```
 
-It needs a clean git tree, `gh` logged in, and pnpm 10 or later if there's a
-`package.json`. npm, yarn and bun repos are refused. A repo without a
-`package.json` gets the Postgres config only. Rerun with a new tag to update. If
+It needs a clean git tree, `gh` logged in, pnpm 10 or later if there's a
+`package.json`, and Go 1.26 or later if there's a `go.mod`. npm, yarn and bun
+repos are refused. A repo without a `package.json` gets no ESLint config. Rerun with a new tag to update. If
 anything fails, it puts the repo back.
 
 [`docs/adopting.md`](docs/adopting.md) has the rest: what each written file is,
-wiring it into a plain or Nuxt ESLint config, changing rigor, Postgres, and
+wiring it into a plain or Nuxt ESLint config, changing rigor, Postgres, Go, and
 freezing existing code.
 
 The TypeScript config needs `eslint` 9 or 10, `typescript` >=5.4.0 <6.1.0, Node
@@ -362,6 +363,8 @@ The rest of the repo:
   plus `typescript-gaming/` for the layer. Go samples are named `<linter>` or
   `<linter>-<rule>`.
 - `scripts/install.sh` and `scripts/install-edit.mjs`: the installer.
+  `scripts/check-go-freeze.sh` goes into Go repos and fails CI when the freeze
+  commit moves.
   `scripts/build-release.sh <tag> <dir>` builds the folder a release uploads.
 - `docs/research/`: what I read for each stack and layer, with dates and page
   numbers.
@@ -381,10 +384,6 @@ The harness checks. CI runs all but the last. Details in
 ## Not built yet
 
 - Python configs.
-- Freezing existing Go problems. The installer copies the Go config, but the
-  first lint lists everything already there.
-  [ADR 0012](docs/adr/0012-go-lint-delivery-and-freezing.md) says how it will
-  work.
 - `sqlc vet` in strict Postgres.
 - `no-unbounded-collection-growth`: flag `Map.set`, `push` and
   `addEventListener` with nothing that evicts or removes. A proxy. After that, a

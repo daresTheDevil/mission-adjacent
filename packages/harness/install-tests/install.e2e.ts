@@ -326,13 +326,99 @@ describe('a Go module', () => {
     expect(read(dir, '.golangci.yml')).toContain('- mnd');
   });
 
-  it('changes nothing on a rerun with the same tag and rigor', () => {
+  it('changes nothing on a rerun with the same tag and rigor, and keeps the pin', () => {
     const dir = scratch({ files: GO_MODULE });
+    const pin = git(dir, 'rev-parse', 'HEAD').trim();
     expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
     commitAll(dir, 'install');
     const again = install(dir, fromRelease());
     expect(again.status, again.out).toBe(0);
     expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect(read(dir, '.golangci.yml')).toContain(`new-from-rev: ${pin}`);
+  });
+});
+
+/** One unchecked error, which errcheck reports at baseline. */
+const UNCHECKED = (path: string): string => `package main\n\nimport "os"\n\nfunc init() { os.Remove("${path}") }\n`;
+
+function golangciLint(dir: string): Run {
+  return sh(dir, 'go', ['run', '-mod=readonly', '-modfile=golangci-lint.mod', GOLANGCI_LINT, 'run', './...'], goEnv());
+}
+
+function checkFreeze(dir: string, base: string): Run {
+  return sh(dir, 'bash', ['mission-adjacent/check-go-freeze.sh', '--base', base]);
+}
+
+describe('a Go module with problems', () => {
+  /** Installed baseline over one existing problem, committed, with the pre-install commit returned. */
+  function installed(): { dir: string; pin: string } {
+    const dir = scratch({ files: { ...GO_MODULE, 'old.go': UNCHECKED('old') } });
+    const pin = git(dir, 'rev-parse', 'HEAD').trim();
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    commitAll(dir, 'install');
+    return { dir, pin };
+  }
+
+  it('freezes them at the install commit, and a new one still fails', () => {
+    const { dir, pin } = installed();
+    expect(read(dir, 'mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} baseline go-from=${pin}\n`);
+    expect(read(dir, '.golangci.yml')).toContain(`  new-from-rev: ${pin}\n`);
+    const frozen = golangciLint(dir);
+    expect(frozen.status, frozen.out).toBe(0);
+
+    writeFileSync(join(dir, 'new.go'), UNCHECKED('new'));
+    const fresh = golangciLint(dir);
+    expect(fresh.status, fresh.out).toBe(1);
+    expect(fresh.out).toContain('new.go');
+    expect(fresh.out).not.toContain('old.go');
+  });
+
+  // A clone without the pinned commit can't diff against it, so golangci-lint reports everything.
+  it('reports everything in a shallow clone, and the pin check says why', () => {
+    const { dir } = installed();
+    const shallow = mkdtempSync(join(tmpdir(), 'ma-shallow-'));
+    git(shallow, 'clone', '-q', '--depth', '1', `file://${dir}`, '.');
+    const lint = golangciLint(shallow);
+    expect(lint.status, lint.out).toBe(1);
+    expect(lint.out).toContain('old.go');
+    const check = checkFreeze(shallow, 'HEAD');
+    expect(check.status, check.out).toBe(1);
+    expect(check.out).toMatch(/isn't in this clone/);
+  });
+
+  it('passes the pin check while the pin stays put', () => {
+    const { dir, pin } = installed();
+    git(dir, 'branch', 'base');
+    writeFileSync(join(dir, 'main.go'), `${read(dir, 'main.go')}\n// touched\n`);
+    commitAll(dir, 'work');
+    const check = checkFreeze(dir, 'base');
+    expect(check.status, check.out).toBe(0);
+    // Before the install there was no pin, so the change that adds one passes.
+    const adoption = checkFreeze(dir, pin);
+    expect(adoption.status, adoption.out).toBe(0);
+    expect(adoption.out).toMatch(/Review it by hand/);
+  });
+
+  it('fails the pin check when the pin moves', () => {
+    const { dir, pin } = installed();
+    git(dir, 'branch', 'base');
+    const head = git(dir, 'rev-parse', 'HEAD').trim();
+    writeFileSync(join(dir, '.golangci.yml'), read(dir, '.golangci.yml').replace(pin, head));
+    commitAll(dir, 'move the pin');
+    const check = checkFreeze(dir, 'base');
+    expect(check.status, check.out).toBe(1);
+    expect(check.out).toContain(`${pin} -> ${head}`);
+  });
+
+  it('fails the pin check when the pin is gone', () => {
+    const { dir, pin } = installed();
+    git(dir, 'branch', 'base');
+    writeFileSync(join(dir, '.golangci.yml'), read(dir, '.golangci.yml').replace(`  new-from-rev: ${pin}\n`, ''));
+    commitAll(dir, 'drop the pin');
+    const check = checkFreeze(dir, 'base');
+    expect(check.status, check.out).toBe(1);
+    expect(check.out).toMatch(/removed/);
   });
 });
 
@@ -351,13 +437,14 @@ describe('an install from v0.2.1 or earlier', () => {
 
   it('moves out of vendor/ on a rerun and keeps the rigor and layers', () => {
     const dir = scratch({ typescript: true, files: GO_MODULE });
+    const pin = git(dir, 'rev-parse', 'HEAD').trim();
     expect(install(dir, ['--rigor', 'strict', '--layer', 'gaming', ...fromRelease()]).status).toBe(0);
     commitAll(dir, 'install');
     moveToOldPlace(dir);
 
     const run = install(dir, fromRelease());
     expect(run.status, run.out).toBe(0);
-    expect(read(dir, 'mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} strict layers=gaming\n`);
+    expect(read(dir, 'mission-adjacent/STAMP')).toBe(`mission-adjacent ${TAG} strict layers=gaming go-from=${pin}\n`);
     expect(existsSync(join(dir, 'vendor'))).toBe(false);
     expect(read(dir, 'package.json')).not.toContain('vendor/');
     expect(read(dir, 'pnpm-workspace.yaml')).not.toContain('vendor/');
@@ -469,6 +556,15 @@ describe('a failure changes nothing', () => {
   it('on Go older than 1.26', () => {
     const env = stubs({ go: 'if [ "$1 $2" = "env GOVERSION" ]; then echo go1.25.3; else exit 1; fi' });
     fails(scratch({ files: GO_MODULE }), ['--rigor', 'baseline', ...fromRelease()], /Go 1\.25\.3 is too old/, env);
+  });
+
+  it('when the stamp pins the Go freeze to a commit that is not there', () => {
+    const dir = scratch({ files: GO_MODULE });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
+    const stamp = read(dir, 'mission-adjacent/STAMP').replace(/go-from=\w+/, `go-from=${'f'.repeat(40)}`);
+    writeFileSync(join(dir, 'mission-adjacent/STAMP'), stamp);
+    commitAll(dir, 'install, then a rewrite');
+    fails(dir, fromRelease(), /pins the Go freeze to f{40}, and that commit isn't in this repo/);
   });
 
   it('when the repo has its own golangci-lint config', () => {

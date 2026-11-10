@@ -22,7 +22,7 @@ What it writes:
 
 | Path | What |
 |---|---|
-| `mission-adjacent/STAMP` | `mission-adjacent <tag> <rigor>`, plus `layers=gaming` if you asked for one. The record of what's installed. |
+| `mission-adjacent/STAMP` | `mission-adjacent <tag> <rigor>`, plus `layers=gaming` if you asked for one, and `go-from=<commit>` in a Go repo. The record of what's installed. |
 | `mission-adjacent/*.tgz` | The plugin and config, packed. Not on npm, so they live here. |
 | `mission-adjacent.eslint.mjs` | The config for your rigor and layers, with `projectService` on. |
 | `.squawk.toml` | The Postgres config for your rigor. |
@@ -31,6 +31,7 @@ What it writes:
 | `package.json` `pnpm.overrides` | The same overrides, instead of `pnpm-workspace.yaml`, on pnpm 10 when `package.json` already has overrides. pnpm 10 ignores the YAML ones then. |
 | `.golangci.yml` | The Go config for your rigor, if there's a `go.mod`. |
 | `golangci-lint.mod`, `golangci-lint.sum` | golangci-lint pinned, in a module file of its own so its dependencies stay out of your `go.mod`. |
+| `mission-adjacent/check-go-freeze.sh` | Fails CI when the Go freeze commit moves. Go repos only. |
 
 Every copied text file starts with the stamp. Don't edit them. A rerun replaces them.
 
@@ -134,7 +135,31 @@ The installer owns `.golangci.yml`. golangci-lint has no include, so there's now
 
 In CI, put `.golangci.yml` in the lint cache key. It changes on every rerun of the installer. golangci-lint's cache misses changes to files a linter reads by itself, like a ruleguard rules file ([golangci-lint#1999](https://github.com/golangci/golangci-lint/issues/1999)), and the stamp at the top of `.golangci.yml` is what tells you one changed.
 
-Existing problems aren't frozen yet, so the first run lists all of them. Don't run `--fix` on the whole repo to clear them. govet and staticcheck fix the same `fmt.Printf(s)` two different ways, and the result compiles and prints a literal `%s`.
+Don't run `--fix` on the whole repo. govet and staticcheck fix the same `fmt.Printf(s)` two different ways, and the result compiles and prints a literal `%s`.
+
+### The Go freeze
+
+golangci-lint has no suppressions file. What it has is `issues.new-from-rev`: report only problems on lines changed since a commit. The first Go install pins the commit you installed on, writes it into `.golangci.yml` and records it as `go-from` in the stamp. Reruns keep it. Existing problems stay quiet, and a new or edited line gets linted in full.
+
+CI needs that commit in its clone, so fetch full history. Without it golangci-lint can't diff, logs a warning, and reports every frozen problem. The build goes red. That's on purpose.
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
+- run: bash mission-adjacent/check-go-freeze.sh --base origin/${{ github.base_ref }}
+```
+
+`check-go-freeze.sh` fails when the pin moves or goes away, and when the pinned commit isn't in the clone. Moving the pin freezes everything that changed in between, so the check makes that a failure someone has to merge past on purpose. It's only safe right after a run with no pin comes back clean. If history was rewritten and the commit is gone, the installer refuses to run. Delete `go-from` from the stamp and rerun to freeze at HEAD.
+
+What it misses:
+
+- funlen, gocyclo and gocognit report on the `func` line. A frozen long function can keep growing as long as nobody touches that line.
+- Moving code unfreezes it. Move a function to another file and its old problems come back. A plain rename keeps them frozen, since git sees it.
+- Rewriting history on main can drop the pinned commit. Then everything is reported, which fails closed, and the fix above moves the pin.
+- Nothing counts what's frozen. There's no file whose numbers go down. To see how much is left, copy `.golangci.yml` without the `new-from-rev` line and pass the copy with `--config`.
+- None of it holds if someone can merge with CI red.
 
 ## Freezing by hand
 
