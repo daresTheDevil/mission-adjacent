@@ -270,6 +270,8 @@ const GO_MODULE: Readonly<Record<string, string>> = {
   'dep/dep.go': 'package dep\n\nconst N = 1\n',
 };
 
+const GOLANGCI_LINT = 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint';
+
 const goEnv = (): NodeJS.ProcessEnv => ({ ...process.env, GOFLAGS: '', GOPROXY: 'off', GOTOOLCHAIN: 'local' });
 
 describe('a Go module', () => {
@@ -281,6 +283,56 @@ describe('a Go module', () => {
     expect(existsSync(join(dir, 'vendor'))).toBe(false);
     const build = sh(dir, 'go', ['build', './...'], goEnv());
     expect(build.status, build.out).toBe(0);
+  });
+
+  it('installs baseline, and the pinned golangci-lint runs clean on it', () => {
+    const dir = scratch({ files: GO_MODULE });
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+
+    expect(firstLine(dir, '.golangci.yml')).toBe(`# mission-adjacent ${TAG} baseline`);
+    expect(read(dir, '.golangci.yml')).toContain('# mission-adjacent go baseline');
+    expect(read(dir, '.golangci.yml')).not.toContain('- mnd');
+    expect(read(dir, 'golangci-lint.mod')).toBe(read(release, 'golangci-lint.mod'));
+    expect(read(dir, 'golangci-lint.sum')).toBe(read(release, 'golangci-lint.sum'));
+    expect(git(dir, 'status', '--porcelain', 'go.mod')).toBe('');
+    const command = `go run -mod=readonly -modfile=golangci-lint.mod ${GOLANGCI_LINT}`;
+    expect(run.out).toContain(`${command} run ./...`);
+
+    const [go = 'go', ...args] = command.split(' ');
+    const lint = sh(dir, go, [...args, 'run', './...'], goEnv());
+    expect(lint.status, lint.out).toBe(0);
+  });
+
+  // go tool refuses any repo with vendor/, which is why the command is go run.
+  it('installs into a repo that vendors its dependencies, and the lint runs', () => {
+    const dir = scratch({ files: GO_MODULE });
+    const vendor = sh(dir, 'go', ['mod', 'vendor'], goEnv());
+    expect(vendor.status, vendor.out).toBe(0);
+    commitAll(dir, 'vendor');
+
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    const lint = sh(dir, 'go', ['run', '-mod=readonly', '-modfile=golangci-lint.mod', GOLANGCI_LINT, 'run', './...'], goEnv());
+    expect(lint.status, lint.out).toBe(0);
+    expect(read(dir, 'vendor/modules.txt')).toContain('example.com/dep');
+  });
+
+  it('installs strict', () => {
+    const dir = scratch({ files: GO_MODULE });
+    const run = install(dir, ['--rigor', 'strict', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(firstLine(dir, '.golangci.yml')).toBe(`# mission-adjacent ${TAG} strict`);
+    expect(read(dir, '.golangci.yml')).toContain('- mnd');
+  });
+
+  it('changes nothing on a rerun with the same tag and rigor', () => {
+    const dir = scratch({ files: GO_MODULE });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+    const again = install(dir, fromRelease());
+    expect(again.status, again.out).toBe(0);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 });
 
@@ -412,6 +464,16 @@ describe('a failure changes nothing', () => {
   it('when the tag does not exist', () => {
     const env = stubs({ gh: '[ "$1" = auth ] && exit 0\necho "release not found" >&2\nexit 1' });
     fails(scratch({ typescript: true }), ['--rigor', 'baseline'], /couldn't download release .*release not found/, env);
+  });
+
+  it('on Go older than 1.26', () => {
+    const env = stubs({ go: 'if [ "$1 $2" = "env GOVERSION" ]; then echo go1.25.3; else exit 1; fi' });
+    fails(scratch({ files: GO_MODULE }), ['--rigor', 'baseline', ...fromRelease()], /Go 1\.25\.3 is too old/, env);
+  });
+
+  it('when the repo has its own golangci-lint config', () => {
+    const files = { ...GO_MODULE, '.golangci.yaml': 'version: "2"\n' };
+    fails(scratch({ files }), ['--rigor', 'baseline', ...fromRelease()], /\.golangci\.yaml is already there/);
   });
 
   it('on pnpm 9', () => {

@@ -16,7 +16,7 @@ bash "$dir/install.sh" v0.1.0 --rigor baseline
 
 `--layer gaming` adds the gaming layer on top, at either rigor. Repeat `--layer` for more than one. The release lists the layers it has, and an unknown name is refused. v0.1.0 has none.
 
-It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs pnpm 10 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
+It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs pnpm 10 or later. If there's a `go.mod` it needs Go 1.26 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
 
 What it writes:
 
@@ -29,6 +29,8 @@ What it writes:
 | `package.json` | Dev dependencies on the two tarballs, and `squawk-cli` pinned. |
 | `pnpm-workspace.yaml` | Overrides: the plugin points at its tarball, and `typescript-eslint` is pinned to the version the config was tested with. Without that pin, a framework's own copy loads as a second instance of the plugin and ESLint refuses to start. |
 | `package.json` `pnpm.overrides` | The same overrides, instead of `pnpm-workspace.yaml`, on pnpm 10 when `package.json` already has overrides. pnpm 10 ignores the YAML ones then. |
+| `.golangci.yml` | The Go config for your rigor, if there's a `go.mod`. |
+| `golangci-lint.mod`, `golangci-lint.sum` | golangci-lint pinned, in a module file of its own so its dependencies stay out of your `go.mod`. |
 
 Every copied text file starts with the stamp. Don't edit them. A rerun replaces them.
 
@@ -117,6 +119,22 @@ ALTER TABLE invoice ADD CONSTRAINT invoice_total_check CHECK (total >= 0) NOT VA
 ```
 
 That file is silent under strict. Every exception shows in the migration it's in. The timeout values are mine. Why each rule is there, and which ones squawk's defaults add without a source behind them, is in [research/postgres.md](research/postgres.md).
+
+## Go
+
+With a `go.mod` at the root, the installer writes the three Go files above and builds golangci-lint once, so a bad pin fails the install instead of your CI. Lint from the repo root:
+
+```sh
+go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
+```
+
+The first run downloads and compiles golangci-lint through your module proxy, about a minute of CPU. After that it's cached. `go tool` would be shorter, but it refuses any repo with a `vendor/` folder. [ADR 0012](adr/0012-go-lint-delivery-and-freezing.md) has the reasons for all of this.
+
+The installer owns `.golangci.yml`. golangci-lint has no include, so there's nowhere to put your own settings that a rerun won't replace. It refuses to install over a config it didn't write, including `.golangci.yaml`, `.toml` or `.json`, since golangci-lint reads only one.
+
+In CI, put `.golangci.yml` in the lint cache key. It changes on every rerun of the installer. golangci-lint's cache misses changes to files a linter reads by itself, like a ruleguard rules file ([golangci-lint#1999](https://github.com/golangci/golangci-lint/issues/1999)), and the stamp at the top of `.golangci.yml` is what tells you one changed.
+
+Existing problems aren't frozen yet, so the first run lists all of them. Don't run `--fix` on the whole repo to clear them. govet and staticcheck fix the same `fmt.Printf(s)` two different ways, and the result compiles and prints a literal `%s`.
 
 ## Freezing by hand
 

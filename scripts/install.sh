@@ -10,6 +10,7 @@
 # of downloading the release with gh.
 #
 # It never edits your ESLint config. docs/adopting.md says how to wire it in.
+# In a Go module it owns .golangci.yml, since golangci-lint has no include.
 set -euo pipefail
 
 REPO=daresTheDevil/mission-adjacent
@@ -19,6 +20,12 @@ STAMP_FILE=$DIR/STAMP
 # and breaks the build, so a rerun moves out of it.
 OLD_DIR=vendor/mission-adjacent
 ESLINT_FILE=mission-adjacent.eslint.mjs
+GOLANGCI_FILE=.golangci.yml
+GOLANGCI_MOD=golangci-lint.mod
+GOLANGCI_SUM=golangci-lint.sum
+# go run, not go tool: go tool ignores -mod, so it refuses any repo with a
+# vendor/ folder. readonly fails on a sum file that doesn't match.
+GOLANGCI_RUN="go run -mod=readonly -modfile=$GOLANGCI_MOD github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
 
 die() {
   echo "install.sh: $*" >&2
@@ -34,6 +41,33 @@ check_layer_name() {
   case $1 in
     '' | *[!a-z0-9-]*) die "--layer takes a name like gaming, not '$1'" ;;
   esac
+}
+
+# go run builds golangci-lint with the repo's own Go, and golangci-lint
+# v2.15.0 needs 1.26 to build.
+check_go_version() {
+  local version=${1#go} major minor
+  major=${version%%.*}
+  minor=${version#*.}
+  minor=${minor%%[!0-9]*}
+  case $major$minor in
+    '' | *[!0-9]*) die "can't read the Go version from '$1'" ;;
+  esac
+  if [ "$major" -lt 1 ] || { [ "$major" -eq 1 ] && [ "$minor" -lt 26 ]; }; then
+    die "Go ${version} is too old. It needs 1.26 or later"
+  fi
+}
+
+# golangci-lint reads one config, and .golangci.yml wins over the others. A
+# rerun replaces ours, so one that isn't ours would be lost or ignored.
+check_golangci_config_is_ours() {
+  local file
+  for file in .golangci.yaml .golangci.toml .golangci.json; do
+    [ ! -e "$file" ] || die "$file is already there, and golangci-lint would read only one config. Move what you need out of it, delete it and rerun"
+  done
+  if [ -f "$GOLANGCI_FILE" ] && ! head -n 1 "$GOLANGCI_FILE" | grep -q '^# mission-adjacent '; then
+    die "$GOLANGCI_FILE is already there and isn't from this installer. Move what you need out of it, delete it and rerun"
+  fi
 }
 
 tag=''
@@ -158,6 +192,14 @@ if [ -f package.json ]; then
   [ "${pnpm_version%%.*}" -ge 10 ] || die "pnpm $pnpm_version is too old. It needs 10 or later"
 fi
 
+golang=false
+if [ -f go.mod ]; then
+  golang=true
+  command -v go >/dev/null || die "found go.mod but no go on PATH"
+  check_go_version "$(go env GOVERSION)"
+  check_golangci_config_is_ours
+fi
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -181,6 +223,11 @@ config=$(manifest config)
 for file in "$plugin" "$config" install-edit.mjs "$rigor.squawk.toml"; do
   [ -f "$release/$file" ] || die "release $tag has no $file"
 done
+if $golang; then
+  for file in "$rigor.golangci.yml" "$GOLANGCI_MOD" "$GOLANGCI_SUM"; do
+    [ -f "$release/$file" ] || die "release $tag has no $file"
+  done
+fi
 available=$(manifest layers)
 for layer in $layers; do
   case " $available " in
@@ -213,6 +260,11 @@ check_not_ignored() {
 }
 check_not_ignored "$STAMP_FILE"
 check_not_ignored .squawk.toml
+if $golang; then
+  for path in "$GOLANGCI_FILE" "$GOLANGCI_MOD" "$GOLANGCI_SUM"; do
+    check_not_ignored "$path"
+  done
+fi
 if $typescript; then
   for path in "$DIR/$plugin" "$DIR/$config" "$ESLINT_FILE" eslint-suppressions.json; do
     check_not_ignored "$path"
@@ -326,6 +378,22 @@ freeze() {
   pnpm exec eslint . || die "eslint . still fails after freezing"
 }
 
+# The lint's own module file keeps golangci-lint's dependencies out of the
+# repo's go.mod. Building it once here fails the install, not the repo's CI.
+if $golang; then
+  {
+    printf '# %s\n' "$stamp"
+    cat "$release/$rigor.golangci.yml"
+  } >"$GOLANGCI_FILE"
+  cp "$release/$GOLANGCI_MOD" "$release/$GOLANGCI_SUM" .
+  echo "Building golangci-lint."
+  # shellcheck disable=SC2086 # GOLANGCI_RUN is a command line, split on purpose.
+  $GOLANGCI_RUN version >"$work/golangci-version.log" 2>&1 || {
+    cat "$work/golangci-version.log" >&2
+    die "go run couldn't build golangci-lint. The output is above"
+  }
+fi
+
 if $typescript; then
   rm -f "$DIR"/eslint-plugin-mission-adjacent-*.tgz "$DIR"/eslint-config-mission-adjacent-*.tgz
   cp "$release/$plugin" "$release/$config" "$DIR/"
@@ -371,8 +439,12 @@ fi
 
 echo
 echo "Installed $stamp."
+if $golang; then
+  echo "Lint Go with: $GOLANGCI_RUN run ./..."
+  echo "Existing Go problems aren't frozen yet. Expect the first run to list them."
+fi
 if ! $typescript; then
-  echo "No package.json, so only .squawk.toml was copied. Install squawk $(manifest squawk-cli) yourself."
+  echo "No package.json, so squawk isn't installed. Install squawk $(manifest squawk-cli) yourself."
 elif ! eslint_wired; then
   echo "Next: import $ESLINT_FILE into your eslint.config and spread it before your own"
   echo "overrides. docs/adopting.md in mission-adjacent shows how. Commit, then rerun"

@@ -9,8 +9,8 @@
 
 Lint configs that push TypeScript, JavaScript, Vue and Postgres migrations as
 close to safety-critical coding standards as the tooling allows. ESLint rules and
-a config for the first three, squawk configs for Postgres. Go has golangci-lint
-configs the installer doesn't copy yet. Python is planned and not built.
+a config for the first three, squawk configs for Postgres, golangci-lint configs
+for Go. Python is planned and not built.
 
 Near mission-critical, and not claiming to be it. The rules that fly Mars
 landers, minus the part where it has to land.
@@ -380,9 +380,10 @@ The harness checks. CI runs all but the last. Details in
 ## Not built yet
 
 - Python configs.
-- Installing the Go configs. They exist and CI checks them, but the installer
-  doesn't copy them yet. [`docs/research/go.md`](docs/research/go.md) and
-  [ADR 0012](docs/adr/0012-go-lint-delivery-and-freezing.md) say how it will.
+- Freezing existing Go problems. The installer copies the Go config, but the
+  first lint lists everything already there.
+  [ADR 0012](docs/adr/0012-go-lint-delivery-and-freezing.md) says how it will
+  work.
 - `sqlc vet` in strict Postgres.
 - `no-unbounded-collection-growth`: flag `Map.set`, `push` and
   `addEventListener` with nothing that evicts or removes. A proxy. After that, a
