@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 const FIXTURE = fileURLToPath(new URL('../fixtures/nuxt', import.meta.url));
 const COMPONENT = 'app/components/Counter.vue';
 const DICE = 'app/components/Dice.vue';
+const QUERY_FILE = 'server/api/query.ts';
 const TEST_FILE = 'tests/counter.test.ts';
 const SERVER_FILE = 'server/api/codes.ts';
 
@@ -103,6 +104,16 @@ describe('the config in a Nuxt-shaped repo', () => {
 
   it('adds loud without breaking anything', async () => {
     expect(fatals(await lint(wired(loud)))).toEqual([]);
+  });
+
+  it("leaves a cast alone when it picks a generic's type", async () => {
+    const eslint = new ESLint({ cwd: FIXTURE, overrideConfigFile: true, overrideConfig: wired() });
+    for (const file of [QUERY_FILE, COMPONENT]) {
+      const resolved = (await eslint.calculateConfigForFile(file)) as Linter.Config;
+      expect(resolved.rules?.['@typescript-eslint/no-unnecessary-type-assertion'], file).toEqual([0]);
+    }
+    const found = rules(messagesFor(await lint(wired()), QUERY_FILE));
+    expect(found).not.toContain('@typescript-eslint/no-unnecessary-type-assertion');
   });
 
   it('flags Math.random in a .vue script only once gaming is spread after vue', async () => {

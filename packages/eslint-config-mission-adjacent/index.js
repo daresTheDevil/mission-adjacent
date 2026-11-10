@@ -132,6 +132,10 @@ const typeAware = onlyIn(SOURCE_FILES, defineConfig(
       // Lives in the stylistic preset, which I don't pull in. `a || b` on a
       // nullable `a` also swallows 0 and ''.
       '@typescript-eslint/prefer-nullish-coalescing': 'error',
+      // Off. It calls a cast unnecessary when the cast is what picks a generic's
+      // type, as in `getQuery() as Params`, and its autofix deletes it. ESLint
+      // fixes suppressed problems too, so freezing it doesn't help.
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
     },
   },
   spine,
