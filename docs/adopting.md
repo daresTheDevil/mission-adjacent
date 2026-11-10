@@ -59,15 +59,17 @@ import missionAdjacent from './mission-adjacent.eslint.mjs';
 
 export default withNuxt(
   defineConfig(missionAdjacent, vue, {
-    files: ['tests/**', 'scripts/**', '*.config.*'],
+    files: ['tests/**', 'scripts/**', '*.config.*', '*.mjs'],
     extends: [untyped],
   }),
 );
 ```
 
+List every folder no tsconfig includes, or ESLint stops with "was not found by the project service". On the Nuxt 4 app I tried it on, that was `tests/`, `scripts/`, two top-level folders of its own, and root `.mjs` files, `mission-adjacent.eslint.mjs` included.
+
 `vue` needs `vue-eslint-parser` 10.4.0 or later. Older ones report every binding that only the template reads.
 
-Commit that, then run the installer again. Once your ESLint config imports `mission-adjacent.eslint.mjs`, the installer runs steps 1 and 2 below for you and checks that `eslint .` passes afterwards.
+Commit that, then run the installer again. If your ESLint config has style rules, the autofix restyles `mission-adjacent.eslint.mjs` too. That's fine. Every rerun restyles it the same way. Once your ESLint config imports `mission-adjacent.eslint.mjs`, the installer runs steps 1 and 2 below for you and checks that `eslint .` passes afterwards.
 
 ## Updating and changing rigor
 
