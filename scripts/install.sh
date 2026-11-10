@@ -156,6 +156,13 @@ export default [
 EOF
 }
 
+# pnpm 10 ignores pnpm-workspace.yaml's overrides when package.json has any,
+# so ours go next to them. pnpm 11 reads only the YAML.
+overrides_in_package_json() {
+  [ "${pnpm_version%%.*}" -eq 10 ] || return 1
+  node -e 'process.exit(require("./package.json").pnpm?.overrides === undefined ? 1 : 0)'
+}
+
 eslint_wired() {
   local file
   for file in eslint.config.js eslint.config.mjs eslint.config.cjs eslint.config.ts eslint.config.mts eslint.config.cts; do
@@ -198,7 +205,11 @@ if $typescript; then
   for package in $(manifest typescript-eslint-packages); do
     overrides+=("$package=$ts_eslint")
   done
-  node "$release/install-edit.mjs" overrides pnpm-workspace.yaml "${overrides[@]}"
+  if overrides_in_package_json; then
+    node "$release/install-edit.mjs" package-overrides package.json "${overrides[@]}"
+  else
+    node "$release/install-edit.mjs" overrides pnpm-workspace.yaml "${overrides[@]}"
+  fi
 
   # pnpm freezes the lockfile by itself under CI=true. This run changes
   # dependencies on purpose.

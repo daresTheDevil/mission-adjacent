@@ -93,3 +93,21 @@ describe('overrides', () => {
     expect(() => edit('overrides', 'pnpm-workspace.yaml', 'overrides: {}\n', pairs)).toThrow(/one key per line/);
   });
 });
+
+describe('package-overrides', () => {
+  const pairs = ['b=file:b.tgz', 'typescript-eslint=8.60.1'];
+
+  it('merges into pnpm.overrides and leaves the rest of the pnpm field alone', () => {
+    const before = { name: 'x', pnpm: { overrides: { h3: '^1.15.11', b: '1.0.0' }, onlyBuiltDependencies: ['sharp'] } };
+    const after = JSON.parse(edit('package-overrides', 'package.json', JSON.stringify(before), pairs)) as {
+      pnpm: { overrides: Record<string, string>; onlyBuiltDependencies: string[] };
+    };
+    expect(after.pnpm.overrides).toEqual({ h3: '^1.15.11', b: 'file:b.tgz', 'typescript-eslint': '8.60.1' });
+    expect(after.pnpm.onlyBuiltDependencies).toEqual(['sharp']);
+  });
+
+  it('writes the same thing twice', () => {
+    const once = edit('package-overrides', 'package.json', '{"name":"x","pnpm":{"overrides":{}}}', pairs);
+    expect(edit('package-overrides', 'package.json', once, pairs)).toBe(once);
+  });
+});

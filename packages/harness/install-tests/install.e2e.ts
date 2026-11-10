@@ -54,6 +54,8 @@ interface Shape {
   /** src/index.ts breaks a few rules. */
   readonly violations?: boolean;
   readonly files?: Readonly<Record<string, string>>;
+  /** Extra top-level fields for package.json. */
+  readonly pkg?: Readonly<Record<string, unknown>>;
 }
 
 function scratch(shape: Shape = {}): string {
@@ -62,7 +64,13 @@ function scratch(shape: Shape = {}): string {
   const files: Record<string, string> = { '.gitignore': 'node_modules/\n', ...shape.files };
   if (shape.typescript === true) {
     files['package.json'] = `${JSON.stringify(
-      { name: 'target', private: true, type: 'module', devDependencies: { eslint: '^10.4.1', typescript: '^6.0.3' } },
+      {
+        name: 'target',
+        private: true,
+        type: 'module',
+        devDependencies: { eslint: '^10.4.1', typescript: '^6.0.3' },
+        ...shape.pkg,
+      },
       null,
       2,
     )}\n`;
@@ -151,6 +159,23 @@ describe('a new repo', () => {
     expect(existsSync(join(dir, '.squawk.toml'))).toBe(true);
     expect(existsSync(join(dir, 'mission-adjacent.eslint.mjs'))).toBe(false);
     expect(run.out).toContain('Install squawk 2.70.0 yourself');
+  });
+});
+
+describe('a pnpm 10 repo with overrides in package.json', () => {
+  // pnpm 10 skips pnpm-workspace.yaml's overrides when package.json has its own.
+  it('adds ours next to them', () => {
+    const dir = scratch({
+      typescript: true,
+      pkg: { packageManager: 'pnpm@10.15.1', pnpm: { overrides: { 'is-number': '^7.0.0' } } },
+    });
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+
+    const pkg = JSON.parse(read(dir, 'package.json')) as { pnpm: { overrides: Record<string, string> } };
+    expect(pkg.pnpm.overrides['is-number']).toBe('^7.0.0');
+    expect(pkg.pnpm.overrides['eslint-plugin-mission-adjacent']).toMatch(/^file:vendor\/mission-adjacent\//);
+    expect(existsSync(join(dir, 'pnpm-workspace.yaml'))).toBe(false);
   });
 });
 

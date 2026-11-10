@@ -26,6 +26,7 @@ What it writes:
 | `.squawk.toml` | The Postgres config for your rigor. |
 | `package.json` | Dev dependencies on the two tarballs, and `squawk-cli` pinned. |
 | `pnpm-workspace.yaml` | Overrides: the plugin points at its tarball, and `typescript-eslint` is pinned to the version the config was tested with. Without that pin, a framework's own copy loads as a second instance of the plugin and ESLint refuses to start. |
+| `package.json` `pnpm.overrides` | The same overrides, instead of `pnpm-workspace.yaml`, on pnpm 10 when `package.json` already has overrides. pnpm 10 ignores the YAML ones then. |
 
 Every copied text file starts with the stamp. Don't edit them. A rerun replaces them.
 

@@ -4,11 +4,12 @@
 //
 //   node install-edit.mjs dev-dependencies <package.json> name=spec...
 //   node install-edit.mjs overrides <pnpm-workspace.yaml> name=spec...
+//   node install-edit.mjs package-overrides <package.json> name=spec...
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const [command, file, ...pairs] = process.argv.slice(2);
 if (file === undefined || pairs.length === 0) {
-  fail('usage: install-edit.mjs dev-dependencies|overrides <file> name=spec...');
+  fail('usage: install-edit.mjs dev-dependencies|overrides|package-overrides <file> name=spec...');
 }
 const entries = pairs.map(parsePair);
 const before = existsSync(file) ? readFileSync(file, 'utf8') : '';
@@ -17,6 +18,8 @@ if (command === 'dev-dependencies') {
   writeFileSync(file, setDevDependencies(before, entries));
 } else if (command === 'overrides') {
   writeFileSync(file, setOverrides(before, entries));
+} else if (command === 'package-overrides') {
+  writeFileSync(file, setPackageOverrides(before, entries));
 } else {
   fail(`unknown command ${command}`);
 }
@@ -46,6 +49,22 @@ function setDevDependencies(text, entries) {
     deps[name] = spec;
   }
   pkg.devDependencies = wasSorted ? Object.fromEntries(Object.entries(deps).sort(([a], [b]) => compare(a, b))) : deps;
+  return `${JSON.stringify(pkg, null, indent)}\n`;
+}
+
+// For pnpm 10 repos that keep overrides in package.json. pnpm 10 ignores the
+// ones in pnpm-workspace.yaml when package.json has any.
+function setPackageOverrides(text, entries) {
+  if (text === '') {
+    fail(`${file} doesn't exist`);
+  }
+  const pkg = JSON.parse(text);
+  const indent = /^[ \t]+(?=")/m.exec(text)?.[0] ?? '  ';
+  pkg.pnpm ??= {};
+  pkg.pnpm.overrides ??= {};
+  for (const [name, spec] of entries) {
+    pkg.pnpm.overrides[name] = spec;
+  }
   return `${JSON.stringify(pkg, null, indent)}\n`;
 }
 
