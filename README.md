@@ -113,7 +113,7 @@ install it under another name, like `"@typescript/native": "npm:typescript@^7.0.
 
 ## The TypeScript config
 
-Flat config (`eslint.config.js`). Five exports. The installer's
+Flat config (`eslint.config.js`). Six exports. The installer's
 `mission-adjacent.eslint.mjs` is the first example below, plus `loud` at strict.
 
 The default is ESLint's recommended rules, `typescript-eslint`'s
@@ -163,9 +163,11 @@ export default defineConfig(
   missionAdjacent,
   vue,
   { languageOptions: { parserOptions: { projectService: true } } },
-  { files: ['tests/**', 'scripts/**'], extends: [untyped] },
+  { files: ['tests/**', 'scripts/**', '*.mjs'], extends: [untyped] },
 );
 ```
+
+`gaming` is the gaming layer, below. Spread it after the rest.
 
 Put your own rule overrides after all of it. Whatever comes last wins.
 On code that already exists, read [`docs/adopting.md`](docs/adopting.md) first.
@@ -174,7 +176,7 @@ from growing.
 
 ## The rules
 
-Seven rules in `eslint-plugin-mission-adjacent`. Each has a doc in
+Eight rules in `eslint-plugin-mission-adjacent`. Each has a doc in
 [`packages/eslint-plugin-mission-adjacent/docs/rules/`](packages/eslint-plugin-mission-adjacent/docs/rules/).
 
 | Rule | Comes from | In | What it flags |
@@ -186,8 +188,9 @@ Seven rules in `eslint-plugin-mission-adjacent`. Each has a doc in
 | `cognitive-complexity` | Campbell, not a safety standard | spine | Nesting-weighted complexity over Sonar's 15. |
 | `must-use-result` | JSF AV 115, AUTOSAR A0-1-2, Power of 10 rule 7 | default | A dropped `Result`. `void` says you meant it. |
 | `require-using` | AUTOSAR A18-5-2, JPL D-60411 rule 9, stretched | default | A disposable local that nothing releases or hands on. `using` releases it. |
+| `no-weak-random` | GLI-19 §5.3.1, NV TS1 §1.400(2)(b), 25 CFR 547.14(c)(1) | gaming | Reading `Math.random`. A proxy: it can't tell outcome code from UI code. |
 
-The last two need type information.
+`must-use-result` and `require-using` need type information.
 
 ### Why two complexity rules
 
@@ -237,10 +240,24 @@ rigor, never in the core configs
 
 Gaming is the first. [`docs/applicability.md`](docs/applicability.md) has 16
 gaming rows under "Gaming layer": RNG, money arithmetic, what ships, data
-integrity and audit logs. Four of them point at rules every repo already runs. Most of the rest
-are review rows, with the wording a reviewer checks. The gaming export, a
-`no-weak-random` rule, `no-modulo-bias` and `install.sh --layer gaming` are not
-built yet.
+integrity and audit logs. Four of them point at rules every repo already runs.
+RNG-1 is enforced by `no-weak-random`, the layer's first rule. Most of the rest
+are review rows, with the wording a reviewer checks.
+
+For TypeScript, the layer is the config's `gaming` export. It's off unless you
+spread it after the rest:
+
+```js
+import missionAdjacent, { gaming } from 'eslint-config-mission-adjacent';
+
+export default [
+  ...missionAdjacent,
+  ...gaming,
+  { languageOptions: { parserOptions: { projectService: true } } },
+];
+```
+
+`no-modulo-bias` and `install.sh --layer gaming` are not built yet.
 [`docs/research/gaming-standards.md`](docs/research/gaming-standards.md) says what
 each source requires and what it doesn't.
 
@@ -326,7 +343,8 @@ The rest of the repo:
 
 - `configs/postgres/`: the two squawk configs.
 - `samples/<stack>/<rule>/`: a `bad` file each rule has to catch, and sometimes a
-  `good` one it has to leave alone. `typescript/` and `postgres/` so far.
+  `good` one it has to leave alone. `typescript/` and `postgres/` so far, plus
+  `typescript-gaming/` for the layer.
 - `scripts/install.sh` and `scripts/install-edit.mjs`: the installer.
   `scripts/build-release.sh <tag> <dir>` builds the folder a release uploads.
 - `docs/research/`: what I read for each stack and layer, with dates and page
@@ -347,7 +365,7 @@ The harness checks. CI runs all but the last. Details in
 
 - Go and Python configs.
 - `sqlc vet` in strict Postgres.
-- The gaming layer's rules and `--layer`.
+- The gaming layer's `no-modulo-bias` and `install.sh --layer`.
 - `no-unbounded-collection-growth`: flag `Map.set`, `push` and
   `addEventListener` with nothing that evicts or removes. A proxy. After that, a
   property-test helper for the loop bounds `bounded-loops` can't see.

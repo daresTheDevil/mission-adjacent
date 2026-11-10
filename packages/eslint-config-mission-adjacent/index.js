@@ -2,7 +2,7 @@
 /**
  * eslint-config-mission-adjacent
  *
- * Five exports.
+ * Six exports.
  *
  *   default  ESLint recommended, typescript-eslint strict-type-checked, a short
  *            list of core rules, and every mission-adjacent rule. Type-aware, so
@@ -19,6 +19,8 @@
  *            flags every binding only the template reads.
  *   untyped  Turns off every rule that needs types. For files no tsconfig
  *            includes. Has no `files`, so wrap it in one that does.
+ *   gaming   The gaming layer. Off unless you spread it after the rest. Rules
+ *            only, no `files`, so it reaches .vue too. See ADR 0011.
  *
  * Not certified or validated for safety-critical use. See the README.
  */
@@ -219,5 +221,15 @@ export const loud = defineConfig({
     '@typescript-eslint/no-unsafe-type-assertion': 'error',
     // Mine: a function that can't mutate its arguments is easier to reason about.
     '@typescript-eslint/prefer-readonly-parameter-types': 'error',
+  },
+});
+
+export const gaming = defineConfig({
+  plugins: {
+    'mission-adjacent': plugin,
+  },
+  rules: {
+    // GLI-19 v4.0 §5.3.1, NV TS1 §1.400(2)(b), 25 CFR 547.14(c)(1).
+    'mission-adjacent/no-weak-random': 'error',
   },
 });

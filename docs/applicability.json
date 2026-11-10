@@ -1325,9 +1325,14 @@
       "layer": "gaming",
       "typescript": {
         "applies": "yes",
-        "why": "Math.random makes no promise about its algorithm. The gaming layer's no-weak-random will flag it. Until then, review: \"Outcomes come from crypto.randomInt or crypto.getRandomValues, never Math.random or a seeded PRNG.\"",
-        "enforcedBy": [],
-        "proxy": false
+        "why": "Math.random makes no promise about its algorithm. no-weak-random flags reading it. It can't tell outcome code from UI code, or see a third-party PRNG, so review still checks: \"Outcomes come from crypto.randomInt or crypto.getRandomValues, never Math.random or a seeded PRNG.\"",
+        "enforcedBy": [
+          {
+            "lint": "mission-adjacent/no-weak-random",
+            "in": "gaming"
+          }
+        ],
+        "proxy": true
       },
       "postgres": {
         "applies": "yes",

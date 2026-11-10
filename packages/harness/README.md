@@ -19,6 +19,9 @@ named without its `mission-adjacent/` prefix. Every rule folder needs a `bad.ts`
 `good.ts` is optional. Anything else in there fails the run, so a misnamed file
 can't be skipped quietly. A new folder is picked up on the next run.
 
+Layer samples live in `samples/typescript-<layer>/<rule>/`, same rules. They're
+linted with `spine` plus the layer's export, the way a repo spreads it.
+
 ## `verify:postgres`
 
 ```sh

@@ -2,7 +2,8 @@
 
 ESLint rules for TypeScript, drawn from safety-critical coding standards (Power
 of 10, JSF AV C++, AUTOSAR C++14, NUREG/CR-6463, JPL D-60411, NASA NPR 7150.2D).
-These are the rules `typescript-eslint` doesn't already have.
+These are the rules `typescript-eslint` doesn't already have. One more comes from
+gaming standards and is opt-in.
 
 > **Not certified, validated, or fit for safety-critical, life-critical or
 > mission-critical use.** Don't use it where a failure can hurt someone. It
@@ -32,6 +33,12 @@ These two need type information:
 |---|---|---|
 | [`must-use-result`](docs/rules/must-use-result.md) | JSF AV 115, AUTOSAR A0-1-2, Power of 10 rule 7 | A `Result` (or any type you name) that nothing reads. |
 | [`require-using`](docs/rules/require-using.md) | AUTOSAR A18-5-2, JPL D-60411 rule 9, stretched | A disposable local that nothing releases or hands on. |
+
+This one is for the gaming layer, and only the config's `gaming` export turns it on:
+
+| Rule | Comes from | What it flags |
+|---|---|---|
+| [`no-weak-random`](docs/rules/no-weak-random.md) | GLI-19 §5.3.1, NV TS1 §1.400(2)(b), 25 CFR 547.14(c)(1) | Reading `Math.random`. A proxy: it can't tell outcome code from UI code. |
 
 ## Complexity limits
 

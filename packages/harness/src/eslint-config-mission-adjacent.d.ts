@@ -14,5 +14,7 @@ declare module 'eslint-config-mission-adjacent' {
   export const vue: Linter.Config[];
   /** Every type-aware rule off, for files no tsconfig includes. No `files`. */
   export const untyped: Linter.Config[];
+  /** The gaming layer's rules. Opt-in, spread after the others. No `files`. */
+  export const gaming: Linter.Config[];
   export default config;
 }

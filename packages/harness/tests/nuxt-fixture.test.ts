@@ -4,13 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { defineConfig } from 'eslint/config';
-import missionAdjacent, { loud, untyped, vue } from 'eslint-config-mission-adjacent';
+import missionAdjacent, { gaming, loud, untyped, vue } from 'eslint-config-mission-adjacent';
 import pluginVue from 'eslint-plugin-vue';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
 const FIXTURE = fileURLToPath(new URL('../fixtures/nuxt', import.meta.url));
 const COMPONENT = 'app/components/Counter.vue';
+const DICE = 'app/components/Dice.vue';
 const TEST_FILE = 'tests/counter.test.ts';
 const SERVER_FILE = 'server/api/codes.ts';
 
@@ -102,5 +103,13 @@ describe('the config in a Nuxt-shaped repo', () => {
 
   it('adds loud without breaking anything', async () => {
     expect(fatals(await lint(wired(loud)))).toEqual([]);
+  });
+
+  it('flags Math.random in a .vue script only once gaming is spread after vue', async () => {
+    expect(rules(messagesFor(await lint(wired()), DICE))).not.toContain('mission-adjacent/no-weak-random');
+
+    const results = await lint(wired(gaming));
+    expect(fatals(results)).toEqual([]);
+    expect(rules(messagesFor(results, DICE))).toContain('mission-adjacent/no-weak-random');
   });
 });

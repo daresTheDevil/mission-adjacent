@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import config, { loud, spine } from 'eslint-config-mission-adjacent';
+import config, { gaming, loud, spine } from 'eslint-config-mission-adjacent';
 import plugin from 'eslint-plugin-mission-adjacent';
 
 import { problems, render, toolRuleId } from './applicability.js';
@@ -61,6 +61,8 @@ async function main(): Promise<number> {
     default: await resolve(config),
     // `loud` alone names no files, so it only applies once something else claims .ts.
     loud: await resolve([...config, ...loud]),
+    // Same for a layer: it's spread after the default.
+    gaming: await resolve([...config, ...gaming]),
   };
   // Go and Python ship no config yet, so neither can name a tool rule.
   const found = problems(table, Object.keys(plugin.rules), configs, { postgres: postgresResolver() });

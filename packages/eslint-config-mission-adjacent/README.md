@@ -21,7 +21,7 @@ which is the first example below. See the
 
 ## Use
 
-Five exports.
+Six exports.
 
 The default needs type information, so point it at your tsconfig:
 
@@ -80,6 +80,23 @@ export default defineConfig(
   { languageOptions: { parserOptions: { projectService: true } } },
   { files: ['tests/**', 'scripts/**', '*.mjs'], extends: [untyped] },
 );
+```
+
+`gaming` is the gaming layer. It's off unless you spread it after the rest, and
+it has no `files`, so it reaches `.vue` too. Today it's one rule,
+`no-weak-random`. See
+[ADR 0011](https://github.com/daresTheDevil/mission-adjacent/blob/main/docs/adr/0011-industry-rules-go-in-opt-in-layers.md).
+
+```js
+import config, { gaming } from 'eslint-config-mission-adjacent';
+
+export default [
+  ...config,
+  ...gaming,
+  {
+    languageOptions: { parserOptions: { projectService: true } },
+  },
+];
 ```
 
 ## Single exit
