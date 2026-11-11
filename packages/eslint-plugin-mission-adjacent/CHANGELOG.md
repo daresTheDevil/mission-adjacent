@@ -1,5 +1,11 @@
 # eslint-plugin-mission-adjacent
 
+## 0.4.0
+
+### Minor Changes
+
+- No change to the ESLint rules or the config. Go gets a goto ban, the gaming layer and a recursion ban at strict. A Go repo's lint command changes to `go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...`, and its `go.mod` gets one requirement, `github.com/quasilyte/go-ruleguard/dsl`.
+
 ## 0.3.0
 
 ### Minor Changes
