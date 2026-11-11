@@ -23,6 +23,7 @@ What each check in the Go configs flags. A folder named `gosec-G115` is gosec ru
 - [mnd](#mnd)
 - [nilerr](#nilerr)
 - [nolintlint](#nolintlint)
+- [norecursion](#norecursion)
 - [revive-argument-limit](#revive-argument-limit)
 - [revive-modifies-parameter](#revive-modifies-parameter)
 - [revive-unconditional-recursion](#revive-unconditional-recursion)
@@ -1169,6 +1170,54 @@ bad.go:7: directive `//nolint:errcheck` should provide explanation such as
   `//nolint:errcheck // this is why` (nolintlint)
 ```
 
+## norecursion
+
+Strict only. Cited by P10-1, JSF AV 119 and AUTOSAR A7-5-2 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+// Fact has a base case, so revive passes it. Its stack depth is whatever n is.
+func Fact(n int) int {
+	if n <= 1 {
+		return 1
+	}
+	return n * Fact(n-1)
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+// Fact loops, so its stack use is fixed.
+func Fact(n int) int {
+	result := 1
+	for i := n; i > 1; i-- {
+		result *= i
+	}
+	return result
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:8: Fact calls itself. Use a loop or an explicit stack (Power of 10 rule
+  1) (norecursion)
+```
+
 ## revive-argument-limit
 
 Baseline. Cited by JSF AV 110 in [applicability](../applicability.md).
@@ -1285,12 +1334,14 @@ func Forever(n int) int {
 ```go
 package sample
 
-// Countdown stops at zero.
+// Countdown stops at zero. A guarded call to itself would pass revive, but
+// strict's norecursion flags any self call, so this one loops.
 func Countdown(n int) int {
-	if n <= 0 {
-		return 0
+	left := n
+	for left > 0 {
+		left--
 	}
-	return Countdown(n - 1)
+	return left
 }
 ```
 

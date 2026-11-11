@@ -270,7 +270,8 @@ const GO_MODULE: Readonly<Record<string, string>> = {
   'dep/dep.go': 'package dep\n\nconst N = 1\n',
 };
 
-const GOLANGCI_LINT = 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint';
+/** golangci-lint plus mission-adjacent's analyzers, built from the copy the installer writes. */
+const GOLANGCI_LINT = './mission-adjacent/_lint';
 
 const goEnv = (): NodeJS.ProcessEnv => ({ ...process.env, GOFLAGS: '', GOPROXY: 'off', GOTOOLCHAIN: 'local' });
 
@@ -302,6 +303,8 @@ describe('a Go module', () => {
     expect(read(dir, 'golangci-lint.mod')).toBe(read(release, 'golangci-lint.mod'));
     expect(read(dir, 'golangci-lint.sum')).toBe(read(release, 'golangci-lint.sum'));
     expect(read(dir, 'mission-adjacent/rules.go')).toBe(`// mission-adjacent ${TAG} baseline\n${read(release, 'rules.go')}`);
+    expect(read(dir, 'mission-adjacent/_lint/main.go')).toBe(`// mission-adjacent ${TAG} baseline\n${read(release, 'lint-main.go')}`);
+    expect(existsSync(join(dir, 'mission-adjacent/_lint/norecursion.go'))).toBe(true);
     expect(read(dir, 'go.mod')).toContain(`${DSL} ${DSL_VERSION}\n`);
     expect(read(dir, 'go.sum')).toContain(`${DSL} ${DSL_VERSION} h1:`);
     expect(read(dir, 'go.sum')).toContain(`${DSL} ${DSL_VERSION}/go.mod h1:`);
@@ -341,6 +344,8 @@ describe('a Go module', () => {
     const tidy = sh(dir, 'go', ['mod', 'tidy'], goEnv());
     expect(tidy.status, tidy.out).toBe(0);
     expect(read(dir, 'go.mod')).toContain(`${DSL} ${DSL_VERSION}`);
+    // _lint imports golangci-lint, and tidy mustn't see it.
+    expect(read(dir, 'go.mod')).not.toContain('golangci');
     const build = sh(dir, 'go', ['build', './...'], goEnv());
     expect(build.status, build.out).toBe(0);
     const lint = golangciLint(dir);
@@ -389,12 +394,17 @@ describe('a Go module', () => {
     expect(lint.out).toContain('exit status 3');
   });
 
-  it('installs strict', () => {
+  it('installs strict, and its own analyzer flags recursion', () => {
     const dir = scratch({ files: GO_MODULE });
     const run = install(dir, ['--rigor', 'strict', ...fromRelease()]);
     expect(run.status, run.out).toBe(0);
     expect(firstLine(dir, '.golangci.yml')).toBe(`# mission-adjacent ${TAG} strict`);
     expect(read(dir, '.golangci.yml')).toContain('- mnd');
+    commitAll(dir, 'install');
+    writeFileSync(join(dir, 'fact.go'), FACT);
+    const lint = golangciLint(dir);
+    expect(lint.status, lint.out).toBe(1);
+    expect(lint.out).toContain('fact.go:7:13: fact calls itself.');
   });
 
   it('changes nothing on a rerun with the same tag and rigor, and keeps the pin', () => {
@@ -408,6 +418,11 @@ describe('a Go module', () => {
     expect(read(dir, '.golangci.yml')).toContain(`new-from-rev: ${pin}`);
   });
 });
+
+/** Calls itself on line 7, column 13. */
+const FACT =
+  'package main\n\nfunc fact(n int) int {\n\tif n <= 1 {\n\t\treturn 1\n\t}\n\treturn n * fact(n-1)\n}\n\n' +
+  'func init() { println(fact(3)) }\n';
 
 /** A goto on line 7, column 3. */
 const GOTO = 'package main\n\nfunc init() {\n\ti := 0\nagain:\n\tif i++; i < 3 {\n\t\tgoto again\n\t}\n}\n';

@@ -66,7 +66,7 @@ Every stack ships two configs, and each repo picks one
 |---|---|---|
 | TypeScript | `default`: the plugin, `strict-type-checked` and a short list of core rules | `default` plus `loud` |
 | Postgres | squawk's defaults, 51 rules | adds `ban-add-enum-value` and `ban-alter-row-level-security` |
-| Go | golangci-lint v2.15.0, 18 linters and a goto ban, limits matching TypeScript's | adds `mnd`, `forcetypeassert`, `errorlint`, govet `shadow` and gosec G103 |
+| Go | golangci-lint v2.15.0, 18 linters and a goto ban, limits matching TypeScript's | adds `mnd`, `forcetypeassert`, `errorlint`, govet `shadow`, gosec G103 and a recursion ban |
 | Python | not built | not built |
 
 Baseline is meant to stay quiet on new code. Strict is for code other people
@@ -364,8 +364,9 @@ The rest of the repo:
 
 - `configs/postgres/`: the two squawk configs.
 - `configs/go/`: the two golangci-lint configs, `golangci-lint.mod` pinning
-  golangci-lint for `go run -modfile`, and the ruleguard rules, `rules.go` and
-  `rules-gaming.go`. `scripts/compose-golangci.sh` adds a layer to a config.
+  golangci-lint for `go run -modfile`, the ruleguard rules, `rules.go` and
+  `rules-gaming.go`, and `lint/`, golangci-lint's `main` plus my own analyzers.
+  `scripts/compose-golangci.sh` adds a layer to a config.
 - `samples/<stack>/<rule>/`: a `bad` file each rule has to catch, and sometimes a
   `good` one it has to leave alone. `typescript/`, `postgres/` and `go/` so far,
   plus `typescript-gaming/` and `go-gaming/` for the layer. Go samples are named

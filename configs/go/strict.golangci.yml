@@ -44,8 +44,16 @@ linters:
     - forcetypeassert
     # Mine: err == ErrX misses a wrapped ErrX.
     - errorlint
+    # Power of 10 rule 1, JSF AV 119, AUTOSAR A7-5-2: a function that calls
+    # itself. Built into mission-adjacent/_lint, so stock golangci-lint
+    # refuses this config.
+    - norecursion
 
   settings:
+    custom:
+      norecursion:
+        type: module
+        description: A function or method that calls itself.
     funlen:
       lines: 60
       statements: -1

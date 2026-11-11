@@ -64,8 +64,9 @@ other. The lint cache is kept per version of `rules.go`, since golangci-lint's
 own cache doesn't notice it changing. It also fails when strict turns on a linter
 or rule with no folder, or a folder names something strict doesn't run.
 
-golangci-lint is pinned in `configs/go/golangci-lint.mod` and built by
-`go run -mod=readonly -modfile=...` the first time, which needs Go 1.26 or later and the module proxy.
+golangci-lint is pinned in `configs/go/golangci-lint.mod`. The scratch module
+gets `configs/go/lint/` as `mission-adjacent/_lint/`, golangci-lint's `main` plus
+the analyzers, built by `go run -mod=readonly -modfile=...` the first time, which needs Go 1.26 or later and the module proxy.
 
 ## `test:install`
 

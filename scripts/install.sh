@@ -31,9 +31,12 @@ GO_GAMING_RULES=rules-gaming.go
 GOLANGCI_COMPOSE=compose-golangci.sh
 # The rules import this, so it has to resolve in the repo's own module.
 GO_RULES_DSL=github.com/quasilyte/go-ruleguard/dsl
+# golangci-lint's main plus mission-adjacent's analyzers. The go command skips
+# _ folders in ./..., so the repo never builds it and tidy never reads it.
+GO_LINT_DIR=$DIR/_lint
 # go run, not go tool: go tool ignores -mod, so it refuses any repo with a
 # vendor/ folder. readonly fails on a sum file that doesn't match.
-GOLANGCI_RUN="go run -mod=readonly -modfile=$GOLANGCI_MOD github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
+GOLANGCI_RUN="go run -mod=readonly -modfile=$GOLANGCI_MOD ./$GO_LINT_DIR"
 
 die() {
   echo "install.sh: $*" >&2
@@ -254,7 +257,7 @@ for file in "$plugin" "$config" install-edit.mjs "$rigor.squawk.toml"; do
 done
 if $golang; then
   for file in "$rigor.golangci.yml" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$GO_FREEZE_CHECK" "$GO_RULES" \
-    "$GO_GAMING_RULES" "$GOLANGCI_COMPOSE"; do
+    "$GO_GAMING_RULES" "$GOLANGCI_COMPOSE" lint-main.go; do
     [ -f "$release/$file" ] || die "release $tag has no $file"
   done
   [ "$(grep -c '^issues:$' "$release/$rigor.golangci.yml")" -eq 1 ] ||
@@ -299,6 +302,9 @@ if $golang; then
   case " $layers " in
     *' gaming '*) check_not_ignored "$DIR/$GO_GAMING_RULES" ;;
   esac
+  for source in "$release"/lint-*.go; do
+    check_not_ignored "$GO_LINT_DIR/${source##*/lint-}"
+  done
 fi
 if $typescript; then
   for path in "$DIR/$plugin" "$DIR/$config" "$ESLINT_FILE" eslint-suppressions.json; do
@@ -474,6 +480,15 @@ if $golang; then
   } >"$GOLANGCI_FILE"
   cp "$release/$GOLANGCI_MOD" "$release/$GOLANGCI_SUM" .
   cp "$release/$GO_FREEZE_CHECK" "$DIR/"
+  # The installer owns the folder, so a file a release dropped goes too.
+  rm -rf "$GO_LINT_DIR"
+  mkdir -p "$GO_LINT_DIR"
+  for source in "$release"/lint-*.go; do
+    {
+      printf '// %s\n' "$stamp"
+      cat "$source"
+    } >"$GO_LINT_DIR/${source##*/lint-}"
+  done
   rules_changed=false
   write_go_rules "$GO_RULES"
   case " $layers " in

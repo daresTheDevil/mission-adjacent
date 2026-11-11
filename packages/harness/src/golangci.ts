@@ -5,7 +5,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +23,9 @@ export const GAMING_SAMPLES_DIR = root('samples/go-gaming');
 const MODFILE = root('configs/go/golangci-lint.mod');
 const SUMFILE = root('configs/go/golangci-lint.sum');
 const COMPOSE = root('scripts/compose-golangci.sh');
-const GOLANGCI_LINT = 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint';
+/** golangci-lint's main plus mission-adjacent's analyzers, installed as mission-adjacent/_lint/. */
+const LINT_SOURCE = root('configs/go/lint');
+const LINT_DIR = 'mission-adjacent/_lint';
 const DSL = 'github.com/quasilyte/go-ruleguard/dsl';
 /** Every ruleguard file a config can name. The installer copies them to mission-adjacent/. */
 const RULES_FILES = ['rules.go', 'rules-gaming.go'];
@@ -115,7 +117,7 @@ function cacheDir(): string {
 
 function golangci(cwd: string, args: string[]): string {
   // The same command the installer tells a repo to run.
-  const run = spawnSync('go', ['run', '-mod=readonly', `-modfile=${MODFILE}`, GOLANGCI_LINT, ...args], {
+  const run = spawnSync('go', ['run', '-mod=readonly', `-modfile=${MODFILE}`, `./${LINT_DIR}`, ...args], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, GOLANGCI_LINT_CACHE: cacheDir() },
@@ -185,6 +187,7 @@ function scratchModule(samples: readonly Sample[], config: string): string {
   for (const file of RULES_FILES) {
     copyFileSync(rulesPath(file), join(dir, 'mission-adjacent', file));
   }
+  cpSync(LINT_SOURCE, join(dir, LINT_DIR), { recursive: true });
   for (const sample of samples) {
     const pkg = join(dir, sample.rule, sample.kind);
     mkdirSync(pkg, { recursive: true });

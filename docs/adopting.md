@@ -33,6 +33,7 @@ What it writes:
 | `golangci-lint.mod`, `golangci-lint.sum` | golangci-lint pinned, in a module file of its own so its dependencies stay out of your `go.mod`. |
 | `mission-adjacent/check-go-freeze.sh` | Fails CI when the Go freeze commit moves. Go repos only. |
 | `mission-adjacent/rules.go` | ruleguard rules, which gocritic runs. Go repos only. |
+| `mission-adjacent/_lint/` | golangci-lint's `main` plus mission-adjacent's own analyzers. What the lint command builds. Go repos only. |
 | `mission-adjacent/rules-gaming.go` | The gaming layer's ruleguard rules. Go repos with `--layer gaming` only. |
 | `go.mod`, `go.sum` | A requirement on `github.com/quasilyte/go-ruleguard/dsl`, which `rules.go` imports. A repo that vendors also gets `go mod vendor`. |
 
@@ -129,8 +130,10 @@ That file is silent under strict. Every exception shows in the migration it's in
 With a `go.mod` at the root, the installer writes the Go files above and builds golangci-lint once, so a bad pin fails the install instead of your CI. Lint from the repo root:
 
 ```sh
-go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
+go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...
 ```
+
+`mission-adjacent/_lint/` is golangci-lint's own `main` plus the analyzers golangci-lint doesn't have, like strict's recursion ban. go run builds it against `golangci-lint.mod`. The go command skips `_` folders in `./...`, so your build, `go vet` and `go mod tidy` never see it. An editor might show its imports as missing. Stock golangci-lint refuses the strict config, since it doesn't know `norecursion`.
 
 The first run downloads and compiles golangci-lint through your module proxy, about a minute of CPU. After that it's cached. `go tool` would be shorter, but it refuses any repo with a `vendor/` folder. [ADR 0012](adr/0012-go-lint-delivery-and-freezing.md) has the reasons for all of this.
 
@@ -146,7 +149,7 @@ golangci-lint's cache doesn't see the rules file ([golangci-lint#1999](https://g
 - A rerun that changes the rules clears the cache on the machine that ran it. Everyone else clears theirs once after pulling the change:
 
 ```sh
-go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint cache clean
+go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint cache clean
 ```
 
 Don't run `--fix` on the whole repo. govet and staticcheck fix the same `fmt.Printf(s)` two different ways, and the result compiles and prints a literal `%s`.
@@ -161,7 +164,7 @@ CI needs that commit in its clone, so fetch full history. Without it golangci-li
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- run: go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
+- run: go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...
 - run: bash mission-adjacent/check-go-freeze.sh --base origin/${{ github.base_ref }}
 ```
 

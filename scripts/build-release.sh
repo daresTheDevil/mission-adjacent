@@ -59,6 +59,11 @@ cp "$root/configs/postgres/baseline.squawk.toml" "$root/configs/postgres/strict.
 cp "$root/configs/go/baseline.golangci.yml" "$root/configs/go/strict.golangci.yml" \
   "$root/configs/go/golangci-lint.mod" "$root/configs/go/golangci-lint.sum" "$root/configs/go/rules.go" \
   "$root/configs/go/rules-gaming.go" "$out/"
+# golangci-lint's main and the analyzers. Flat here, so lint-main.go becomes
+# mission-adjacent/_lint/main.go.
+for source in "$root"/configs/go/lint/*.go; do
+  cp "$source" "$out/lint-${source##*/}"
+done
 
 cat >"$out/release.txt" <<EOF
 tag=$tag

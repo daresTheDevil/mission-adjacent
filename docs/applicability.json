@@ -44,12 +44,17 @@
       },
       "go": {
         "applies": "partial",
-        "why": "No setjmp. goto exists, and a ruleguard rule bans it. A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. Only recursion with no way out is caught. `Fact(n-1)` and mutual recursion pass.",
+        "why": "No setjmp. goto exists, and a ruleguard rule bans it. A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. revive catches recursion with no way out at baseline. Strict's norecursion flags any function or method that calls itself, `Fact(n-1)` included. Mutual recursion passes both.",
         "enforcedBy": [
           {
             "tool": "golangci-lint",
             "rule": "revive-unconditional-recursion",
             "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "norecursion",
+            "in": "strict"
           },
           {
             "tool": "golangci-lint",
@@ -615,12 +620,17 @@
       },
       "go": {
         "applies": "yes",
-        "why": "A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. Only recursion with no way out is caught. `Fact(n-1)` and mutual recursion pass.",
+        "why": "A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. revive catches recursion with no way out at baseline. Strict's norecursion flags any function or method that calls itself, `Fact(n-1)` included. Mutual recursion passes both.",
         "enforcedBy": [
           {
             "tool": "golangci-lint",
             "rule": "revive-unconditional-recursion",
             "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "norecursion",
+            "in": "strict"
           }
         ],
         "proxy": true
@@ -1007,6 +1017,11 @@
             "tool": "golangci-lint",
             "rule": "revive-unconditional-recursion",
             "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "norecursion",
+            "in": "strict"
           }
         ],
         "proxy": true
