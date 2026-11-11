@@ -1,0 +1,120 @@
+/**
+ * Renders docs/examples/{go,postgres}.md from the samples, with what the
+ * pinned tool reports on each bad one.
+ *
+ *   tsx src/gen-examples.ts           write the pages
+ *   tsx src/gen-examples.ts --check   fail if a page is stale
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import type { Rigor, Table } from './applicability.js';
+import { citation, renderPage } from './examples.js';
+import type { Example, Finding, Page } from './examples.js';
+import { SAMPLES_DIR as GO_SAMPLES, configFor as goConfigFor, hits, lintSamples, targetOf } from './golangci.js';
+import type { Issue } from './golangci.js';
+import { readSamples } from './samples.js';
+import type { Sample } from './samples.js';
+import { SAMPLES_DIR as SQL_SAMPLES, configFor as sqlConfigFor, violations } from './squawk.js';
+
+const docs = fileURLToPath(new URL('../../../docs/', import.meta.url));
+
+function goodFor(samples: readonly Sample[], rule: string): string | undefined {
+  return samples.find((sample) => sample.rule === rule && sample.kind === 'good')?.code;
+}
+
+function goPage(table: Table): Page {
+  const samples = readSamples(GO_SAMPLES, '.go');
+  const baseline = lintSamples(samples, goConfigFor('baseline'));
+  const strict = lintSamples(samples, goConfigFor('strict'));
+  const matching = (issues: Map<string, Issue[]>, sample: Sample): Issue[] =>
+    (issues.get(sample.path) ?? []).filter((issue) => hits(targetOf(sample.rule), issue));
+  const examples = samples
+    .filter((sample) => sample.kind === 'bad')
+    .map((sample): Example => {
+      const rigor: Rigor = matching(baseline, sample).length > 0 ? 'baseline' : 'strict';
+      const findings: Finding[] = matching(strict, sample).map((issue) => ({
+        line: issue.line,
+        message: `${issue.text} (${issue.linter})`,
+      }));
+      return {
+        rule: sample.rule,
+        rigor,
+        bad: sample.code,
+        findings,
+        good: goodFor(samples, sample.rule),
+        why: citation(table, 'golangci-lint', sample.rule),
+      };
+    });
+  return {
+    title: 'Go examples',
+    source: 'samples/go/',
+    intro:
+      'What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, and `govet` alone is govet\'s default analyzers. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet under both. The message is golangci-lint\'s own.',
+    tool: 'golangci-lint',
+    lang: 'go',
+    ext: '.go',
+    examples,
+  };
+}
+
+function postgresPage(table: Table): Page {
+  const samples = readSamples(SQL_SAMPLES, '.sql');
+  const examples = samples
+    .filter((sample) => sample.kind === 'bad')
+    .map((sample): Example => {
+      const file = `${SQL_SAMPLES}/${sample.path}`;
+      const own = (rigor: Rigor) => violations(sqlConfigFor(rigor), file).filter((v) => v.rule === sample.rule);
+      const findings: Finding[] = own('strict').map((v) => ({
+        line: v.line,
+        message: v.help === null ? v.message : `${v.message} ${v.help}`,
+      }));
+      return {
+        rule: sample.rule,
+        rigor: own('baseline').length > 0 ? 'baseline' : 'strict',
+        bad: sample.code,
+        findings,
+        good: goodFor(samples, sample.rule),
+        why: citation(table, 'squawk', sample.rule),
+      };
+    });
+  return {
+    title: 'Postgres examples',
+    source: 'samples/postgres/',
+    intro:
+      'What each squawk rule in the Postgres configs flags. CI runs squawk on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet. Only the rule\'s own message is shown. Most samples also trip `require-lock-timeout` and `require-statement-timeout`, which have samples of their own.',
+    tool: 'squawk',
+    lang: 'sql',
+    ext: '.sql',
+    examples,
+  };
+}
+
+function main(): number {
+  const table = JSON.parse(readFileSync(`${docs}applicability.json`, 'utf8')) as Table;
+  const pages: [string, Page][] = [
+    ['examples/go.md', goPage(table)],
+    ['examples/postgres.md', postgresPage(table)],
+  ];
+  const check = process.argv.includes('--check');
+  let stale = 0;
+  for (const [path, page] of pages) {
+    const markdown = renderPage(page);
+    if (!check) {
+      mkdirSync(`${docs}examples`, { recursive: true });
+      writeFileSync(`${docs}${path}`, markdown);
+      console.log(`Wrote ${String(page.examples.length)} examples to docs/${path}.`);
+      continue;
+    }
+    const current = existsSync(`${docs}${path}`) ? readFileSync(`${docs}${path}`, 'utf8') : '';
+    if (current !== markdown) {
+      console.error(`docs/${path} is stale. Run \`pnpm --filter harness examples\`.`);
+      stale += 1;
+    } else {
+      console.log(`docs/${path} matches ${String(page.examples.length)} samples.`);
+    }
+  }
+  return stale === 0 ? 0 : 1;
+}
+
+process.exitCode = main();

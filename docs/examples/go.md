@@ -1,0 +1,1337 @@
+# Go examples
+
+<!-- Generated from samples/go/. Edit a sample, then run `pnpm --filter harness examples`. -->
+
+What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, and `govet` alone is govet's default analyzers. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet under both. The message is golangci-lint's own.
+
+- [bodyclose](#bodyclose)
+- [errcheck](#errcheck)
+- [errorlint](#errorlint)
+- [exhaustive](#exhaustive)
+- [forcetypeassert](#forcetypeassert)
+- [funlen](#funlen)
+- [gochecknoglobals](#gochecknoglobals)
+- [gocognit](#gocognit)
+- [gocyclo](#gocyclo)
+- [gosec-G103](#gosec-g103)
+- [gosec-G109](#gosec-g109)
+- [gosec-G115](#gosec-g115)
+- [gosec-G602](#gosec-g602)
+- [govet](#govet)
+- [govet-shadow](#govet-shadow)
+- [ineffassign](#ineffassign)
+- [mnd](#mnd)
+- [nilerr](#nilerr)
+- [nolintlint](#nolintlint)
+- [revive-argument-limit](#revive-argument-limit)
+- [revive-modifies-parameter](#revive-modifies-parameter)
+- [revive-unconditional-recursion](#revive-unconditional-recursion)
+- [rowserrcheck](#rowserrcheck)
+- [sqlclosecheck](#sqlclosecheck)
+- [staticcheck](#staticcheck)
+- [unused](#unused)
+
+## bodyclose
+
+Baseline. Not from a standard. Mine: what gets opened gets closed. An HTTP body left open leaks the connection. AUTOSAR A18-5-2 is the nearest rule, and it's about new and delete.
+
+Fails:
+
+```go
+package sample
+
+import "net/http"
+
+// Status never closes the body.
+func Status(url string) (int, error) {
+	resp, err := http.Get(url)
+	if err != nil {
+		return 0, err
+	}
+	return resp.StatusCode, nil
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:7: response body must be closed (bodyclose)
+```
+
+Passes:
+
+```go
+package sample
+
+import "net/http"
+
+// Status closes the body.
+func Status(url string) (code int, err error) {
+	resp, err := http.Get(url)
+	if err != nil {
+		return 0, err
+	}
+	defer func() {
+		if closeErr := resp.Body.Close(); err == nil {
+			err = closeErr
+		}
+	}()
+	return resp.StatusCode, nil
+}
+```
+
+## errcheck
+
+Baseline. Cited by P10-7, JSF AV 115, AUTOSAR A0-1-2 and NUREG/CR-6463 4.2.2.1 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+import "os"
+
+// Cleanup drops the error from os.Remove.
+func Cleanup(path string) {
+	os.Remove(path)
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:7: Error return value of `os.Remove` is not checked (errcheck)
+```
+
+Passes:
+
+```go
+package sample
+
+import "os"
+
+// Cleanup returns the error from os.Remove.
+func Cleanup(path string) error {
+	return os.Remove(path)
+}
+```
+
+## errorlint
+
+Strict only. Not from a standard. Mine. `err == ErrX` misses a wrapped ErrX, so the check passes and the error goes unhandled.
+
+Fails:
+
+```go
+package sample
+
+import (
+	"errors"
+	"io"
+)
+
+// IsEOF misses a wrapped io.EOF.
+func IsEOF(err error) bool {
+	return err == io.EOF
+}
+
+var _ = errors.New
+```
+
+golangci-lint says:
+
+```text
+bad.go:10: comparing with == will fail on wrapped errors. Use errors.Is to check for a specific error (errorlint)
+```
+
+Passes:
+
+```go
+package sample
+
+import (
+	"errors"
+	"io"
+)
+
+// IsEOF finds io.EOF through wrapping.
+func IsEOF(err error) bool {
+	return errors.Is(err, io.EOF)
+}
+```
+
+## exhaustive
+
+Baseline. Cited by JSF AV 194 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Color is an enum.
+type Color int
+
+// The colors.
+const (
+	Red Color = iota
+	Green
+	Blue
+)
+
+// Name forgets Blue.
+func Name(c Color) string {
+	switch c {
+	case Red:
+		return "red"
+	case Green:
+		return "green"
+	}
+	return ""
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:15: missing cases in expression switch: Blue (exhaustive)
+```
+
+Passes:
+
+```go
+package sample
+
+// Color is an enum.
+type Color int
+
+// The colors.
+const (
+	Red Color = iota
+	Green
+	Blue
+)
+
+// Name covers every color.
+func Name(c Color) string {
+	switch c {
+	case Red:
+		return "red"
+	case Green:
+		return "green"
+	case Blue:
+		return "blue"
+	}
+	return ""
+}
+```
+
+## forcetypeassert
+
+Strict only. Not from a standard. Mine. `x.(T)` without the ok panics on the wrong type. Same idea as TypeScript's no-unsafe-type-assertion in loud.
+
+Fails:
+
+```go
+package sample
+
+// AsInt panics when v isn't an int.
+func AsInt(v any) int {
+	return v.(int)
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:5: type assertion must be checked (forcetypeassert)
+```
+
+Passes:
+
+```go
+package sample
+
+// AsInt says whether v was an int.
+func AsInt(v any) (int, bool) {
+	n, ok := v.(int)
+	return n, ok
+}
+```
+
+## funlen
+
+Baseline. Cited by P10-4 and JSF AV 1 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Long is more than a page.
+func Long() int {
+	sum := 0
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	return sum
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:4: Function 'Long' is too long (62 > 60) (funlen)
+```
+
+Passes:
+
+```go
+package sample
+
+// Short fits on a page.
+func Short() int {
+	sum := 0
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	sum += 2
+	sum += 0
+	sum += 1
+	return sum
+}
+```
+
+## gochecknoglobals
+
+Baseline. Cited by P10-6 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+var counter int
+
+// Next bumps a package-level counter.
+func Next() int {
+	counter++
+	return counter
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:3: counter is a global variable (gochecknoglobals)
+```
+
+Passes:
+
+```go
+package sample
+
+// Counter keeps its count to itself.
+type Counter struct {
+	n int
+}
+
+// Next bumps this counter.
+func (c *Counter) Next() int {
+	c.n++
+	return c.n
+}
+```
+
+## gocognit
+
+Baseline. Not from a standard. Cognitive Complexity at 15, Sonar's number, same as TypeScript's cognitive-complexity. No safety standard defines it.
+
+Fails:
+
+```go
+package sample
+
+// AllOf nests one if per condition.
+func AllOf(c0, c1, c2, c3, c4, c5 bool) bool {
+	if c0 {
+		if c1 {
+			if c2 {
+				if c3 {
+					if c4 {
+						if c5 {
+							return true
+						}
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:4: cognitive complexity 21 of func `AllOf` is high (> 15) (gocognit)
+```
+
+Passes:
+
+```go
+package sample
+
+// AllOf nests one if per condition.
+func AllOf(c0, c1, c2, c3 bool) bool {
+	if c0 {
+		if c1 {
+			if c2 {
+				if c3 {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+```
+
+## gocyclo
+
+Baseline. Cited by JSF AV 3 and NPR 7150.2D SWE-220 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Known has one case per key. Each case is a path.
+func Known(key string) bool {
+	switch key {
+	case "k0":
+		return true
+	case "k1":
+		return true
+	case "k2":
+		return true
+	case "k3":
+		return true
+	case "k4":
+		return true
+	case "k5":
+		return true
+	case "k6":
+		return true
+	case "k7":
+		return true
+	case "k8":
+		return true
+	case "k9":
+		return true
+	case "k10":
+		return true
+	case "k11":
+		return true
+	case "k12":
+		return true
+	case "k13":
+		return true
+	case "k14":
+		return true
+	case "k15":
+		return true
+	case "k16":
+		return true
+	case "k17":
+		return true
+	case "k18":
+		return true
+	case "k19":
+		return true
+	}
+	return false
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:4: cyclomatic complexity 21 of func `Known` is high (> 20) (gocyclo)
+```
+
+Passes:
+
+```go
+package sample
+
+// Known has one case per key. Each case is a path.
+func Known(key string) bool {
+	switch key {
+	case "k0":
+		return true
+	case "k1":
+		return true
+	case "k2":
+		return true
+	case "k3":
+		return true
+	case "k4":
+		return true
+	case "k5":
+		return true
+	case "k6":
+		return true
+	case "k7":
+		return true
+	case "k8":
+		return true
+	case "k9":
+		return true
+	case "k10":
+		return true
+	case "k11":
+		return true
+	case "k12":
+		return true
+	case "k13":
+		return true
+	case "k14":
+		return true
+	case "k15":
+		return true
+	case "k16":
+		return true
+	case "k17":
+		return true
+	}
+	return false
+}
+```
+
+## gosec-G103
+
+Strict only. Cited by P10-9 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+import "unsafe"
+
+// Bits reads a float's bits through unsafe.
+func Bits(f float64) uint64 {
+	return *(*uint64)(unsafe.Pointer(&f))
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:7: G103: Use of unsafe calls should be audited (gosec)
+```
+
+Passes:
+
+```go
+package sample
+
+import "math"
+
+// Bits asks math for them.
+func Bits(f float64) uint64 {
+	return math.Float64bits(f)
+}
+```
+
+## gosec-G109
+
+Baseline. Cited by JSF AV 15 and AUTOSAR A4-7-1 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+import "strconv"
+
+// Parse narrows an int from Atoi.
+func Parse(s string) (int32, error) {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, err
+	}
+	return int32(n), nil
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:11: G109: Potential Integer overflow made by strconv.Atoi result conversion to int16/32 (gosec)
+```
+
+Passes:
+
+```go
+package sample
+
+import "strconv"
+
+// Parse asks for 32 bits up front.
+func Parse(s string) (int32, error) {
+	n, err := strconv.ParseInt(s, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+	return int32(n), nil
+}
+```
+
+## gosec-G115
+
+Baseline. Cited by JSF AV 15, JSF AV 180 and AUTOSAR A4-7-1 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Narrow cuts an int64 down to int32.
+func Narrow(x int64) int32 {
+	return int32(x)
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:5: G115: integer overflow conversion int64 -> int32 (gosec)
+```
+
+Passes:
+
+```go
+package sample
+
+import (
+	"errors"
+	"math"
+)
+
+// Narrow refuses what doesn't fit.
+func Narrow(x int64) (int32, error) {
+	if x < math.MinInt32 || x > math.MaxInt32 {
+		return 0, errors.New("out of range for int32")
+	}
+	return int32(x), nil
+}
+```
+
+## gosec-G602
+
+Baseline. Cited by JSF AV 15 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Past reads one past the end.
+func Past() int {
+	s := []int{0, 0, 0}
+	return s[3]
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:6: G602: slice index out of range (gosec)
+```
+
+Passes:
+
+```go
+package sample
+
+// Last reads the last element.
+func Last() int {
+	s := []int{0, 0, 0}
+	return s[len(s)-1]
+}
+```
+
+## govet
+
+Baseline. Cited by P10-10 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+import "fmt"
+
+// Report passes a string where the format wants a number.
+func Report(name string) string {
+	return fmt.Sprintf("%d items", name)
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:7: printf: fmt.Sprintf format %d has arg name of wrong type string (govet)
+```
+
+Passes:
+
+```go
+package sample
+
+import "fmt"
+
+// Report passes what the format asks for.
+func Report(count int) string {
+	return fmt.Sprintf("%d items", count)
+}
+```
+
+## govet-shadow
+
+Strict only. Cited by NUREG/CR-6463 2.4.3.2 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+import "os"
+
+// Size shadows err inside the if.
+func Size(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if err == nil {
+		f, err := os.Open(path)
+		if err != nil {
+			return 0, err
+		}
+		return info.Size(), f.Close()
+	}
+	return 0, err
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:9: shadow: declaration of "err" shadows declaration at line 7 (govet)
+```
+
+Passes:
+
+```go
+package sample
+
+import "os"
+
+// Size uses a new name inside the if.
+func Size(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if err == nil {
+		f, openErr := os.Open(path)
+		if openErr != nil {
+			return 0, openErr
+		}
+		return info.Size(), f.Close()
+	}
+	return 0, err
+}
+```
+
+## ineffassign
+
+Baseline. Cited by P10-10 and JSF AV 115 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+import "os"
+
+// BothExist drops the first error by overwriting it.
+func BothExist(a, b string) error {
+	_, err := os.Stat(a)
+	_, err = os.Stat(b)
+	return err
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:7: ineffectual assignment to err (ineffassign)
+```
+
+Passes:
+
+```go
+package sample
+
+import "os"
+
+// BothExist checks each error before the next call.
+func BothExist(a, b string) error {
+	if _, err := os.Stat(a); err != nil {
+		return err
+	}
+	_, err := os.Stat(b)
+	return err
+}
+```
+
+## mnd
+
+Strict only. Cited by JSF AV 151 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Hours multiplies by a bare number.
+func Hours(days int) int {
+	return days * 24
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:5: Magic number: 24, in <return> detected (mnd)
+```
+
+Passes:
+
+```go
+package sample
+
+const hoursPerDay = 24
+
+// Hours names the number.
+func Hours(days int) int {
+	return days * hoursPerDay
+}
+```
+
+## nilerr
+
+Baseline. Cited by P10-7 and JSF AV 115 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+import "os"
+
+// Exists hides the error it checked.
+func Exists(path string) error {
+	_, err := os.Stat(path)
+	if err != nil {
+		return nil
+	}
+	return nil
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:9: error is not nil (line 7) but it returns nil (nilerr)
+```
+
+Passes:
+
+```go
+package sample
+
+import "os"
+
+// Exists returns the error it checked.
+func Exists(path string) error {
+	_, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+```
+
+## nolintlint
+
+Baseline. Not from a standard. Mine. A //nolint has to name the linter and say why, so a reviewer can tell what was waved through.
+
+Fails:
+
+```go
+package sample
+
+import "os"
+
+// Cleanup suppresses errcheck and says nothing about why.
+func Cleanup(path string) {
+	os.Remove(path) //nolint:errcheck
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:7: directive `//nolint:errcheck` should provide explanation such as `//nolint:errcheck // this is why` (nolintlint)
+```
+
+Passes:
+
+```go
+package sample
+
+import "os"
+
+// Cleanup suppresses errcheck and says why.
+func Cleanup(path string) {
+	os.Remove(path) //nolint:errcheck // best effort, a leftover temp file is harmless
+}
+```
+
+## revive-argument-limit
+
+Baseline. Cited by JSF AV 110 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Sum8 takes eight arguments.
+func Sum8(a, b, c, d, e, f, g, h int) int {
+	return a + b + c + d + e + f + g + h
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:4: argument-limit: maximum number of arguments per function exceeded; max 7 but got 8 (revive)
+```
+
+Passes:
+
+```go
+package sample
+
+// Sum takes a slice.
+func Sum(values []int) int {
+	total := 0
+	for _, v := range values {
+		total += v
+	}
+	return total
+}
+```
+
+## revive-modifies-parameter
+
+Baseline. Cited by NUREG/CR-6463 2.4.3.2 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Clamp reuses its parameter for the result.
+func Clamp(n int) int {
+	if n < 0 {
+		n = 0
+	}
+	return n
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:6: modifies-parameter: parameter 'n' seems to be modified (revive)
+```
+
+Passes:
+
+```go
+package sample
+
+// Clamp names the result.
+func Clamp(n int) int {
+	result := n
+	if result < 0 {
+		result = 0
+	}
+	return result
+}
+```
+
+## revive-unconditional-recursion
+
+Baseline. Cited by P10-1, JSF AV 119 and AUTOSAR A7-5-2 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+// Forever calls itself on every path.
+func Forever(n int) int {
+	return Forever(n + 1)
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:5: unconditional-recursion: unconditional recursive call (revive)
+```
+
+Passes:
+
+```go
+package sample
+
+// Countdown stops at zero.
+func Countdown(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	return Countdown(n - 1)
+}
+```
+
+## rowserrcheck
+
+Baseline. Not from a standard. Mine, same as bodyclose. `rows.Err()` is the only place an error mid-iteration shows up.
+
+Fails:
+
+```go
+package sample
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+// Names never checks rows.Err.
+func Names(ctx context.Context, db *sql.DB) (names []string, err error) {
+	rows, err := db.QueryContext(ctx, "SELECT name FROM users")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		err = errors.Join(err, rows.Close())
+	}()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, nil
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:11: rows.Err must be checked (rowserrcheck)
+```
+
+Passes:
+
+```go
+package sample
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+// Names closes the rows and checks rows.Err.
+func Names(ctx context.Context, db *sql.DB) (names []string, err error) {
+	rows, err := db.QueryContext(ctx, "SELECT name FROM users")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		err = errors.Join(err, rows.Close())
+	}()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+```
+
+## sqlclosecheck
+
+Baseline. Not from a standard. Mine, same as bodyclose. Rows and statements left open hold a database connection.
+
+Fails:
+
+```go
+package sample
+
+import (
+	"context"
+	"database/sql"
+)
+
+// Names never closes the rows.
+func Names(ctx context.Context, db *sql.DB) ([]string, error) {
+	rows, err := db.QueryContext(ctx, "SELECT name FROM users")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:10: Rows/Stmt/NamedStmt was not closed (sqlclosecheck)
+```
+
+Passes:
+
+```go
+package sample
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+// Names closes the rows.
+func Names(ctx context.Context, db *sql.DB) (names []string, err error) {
+	rows, err := db.QueryContext(ctx, "SELECT name FROM users")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		err = errors.Join(err, rows.Close())
+	}()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+```
+
+## staticcheck
+
+Baseline. Cited by P10-7, P10-10 and AUTOSAR A0-1-2 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+import "strings"
+
+// Shout throws away the upper-cased string.
+func Shout(s string) string {
+	strings.ToUpper(s)
+	return s
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:7: SA4017: ToUpper doesn't have side effects and its return value is ignored (staticcheck)
+```
+
+Passes:
+
+```go
+package sample
+
+import "strings"
+
+// Shout returns the upper-cased string.
+func Shout(s string) string {
+	return strings.ToUpper(s)
+}
+```
+
+## unused
+
+Baseline. Cited by P10-10 in [applicability](../applicability.md).
+
+Fails:
+
+```go
+package sample
+
+func helper() int {
+	return 1
+}
+
+// Answer doesn't call helper, so nothing does.
+func Answer() int {
+	return 2
+}
+```
+
+golangci-lint says:
+
+```text
+bad.go:3: func helper is unused (unused)
+```
+
+Passes:
+
+```go
+package sample
+
+func helper() int {
+	return 1
+}
+
+// Answer calls helper.
+func Answer() int {
+	return helper() + 1
+}
+```

@@ -27,6 +27,7 @@ export function configFor(rigor: Rigor): string {
 export interface Issue {
   readonly linter: string;
   readonly text: string;
+  readonly line: number;
 }
 
 /** A sample folder is `<linter>` or `<linter>-<rule>`, like `gosec-G115`. */
@@ -44,7 +45,7 @@ export function targetOf(folder: string): Target {
 }
 
 /** golangci-lint puts a sub-rule first in the text: `G115: ...`, `shadow: ...`. */
-export function hits(target: Target, issue: Issue): boolean {
+export function hits(target: Target, issue: Pick<Issue, 'linter' | 'text'>): boolean {
   if (issue.linter !== target.linter) {
     return false;
   }
@@ -144,15 +145,15 @@ function parseIssue(dir: string, raw: unknown): { path: string; issue: Issue } {
   if (typeof linter !== 'string' || typeof text !== 'string' || typeof pos !== 'object' || pos === null || !('Filename' in pos)) {
     throw new Error('golangci-lint gave an issue with the wrong shape');
   }
-  if (typeof pos.Filename !== 'string') {
-    throw new Error('golangci-lint gave an issue with no file name');
+  if (typeof pos.Filename !== 'string' || !('Line' in pos) || typeof pos.Line !== 'number') {
+    throw new Error('golangci-lint gave an issue with no file name or line');
   }
   // <rule>/<kind>/<kind>.go in the scratch module back to <rule>/<kind>.go.
   const [rule, , file, ...rest] = relative(dir, pos.Filename).split('/');
   if (rule === undefined || file === undefined || rest.length > 0) {
     throw new Error(`golangci-lint reported a file outside the samples: ${pos.Filename}`);
   }
-  return { path: `${rule}/${file}`, issue: { linter, text } };
+  return { path: `${rule}/${file}`, issue: { linter, text, line: pos.Line } };
 }
 
 /** golangci-lint writes null for an empty list. */

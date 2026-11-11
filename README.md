@@ -177,20 +177,24 @@ from growing.
 
 ## The rules
 
-Nine rules in `eslint-plugin-mission-adjacent`. Each has a doc in
-[`packages/eslint-plugin-mission-adjacent/docs/rules/`](packages/eslint-plugin-mission-adjacent/docs/rules/).
+Nine rules in `eslint-plugin-mission-adjacent`. Each name links to its page,
+with code it flags and code it lets through. CI lints those snippets, so a page
+can't show something the rule doesn't do. For Go and Postgres, the same thing is
+in [`docs/examples/go.md`](docs/examples/go.md) and
+[`docs/examples/postgres.md`](docs/examples/postgres.md), generated from the
+samples CI runs.
 
 | Rule | Comes from | In | What it flags |
 |---|---|---|---|
-| `require-assertion-density` | Power of 10 rule 5 | spine | Functions with fewer assertions than the minimum. Power of 10 asks for an average of two. This asks it of every function over a few statements. Off in test files. |
-| `bounded-loops` | Power of 10 rule 2 | spine | `while (true)` and `for (;;)` with no `break`, `return` or `throw` that leaves the loop. A proxy: it catches the obvious cases, it can't prove a bound. |
-| `no-unbounded-recursion` | Power of 10 rule 1, JSF AV 119, AUTOSAR A7-5-2 | spine | A function, arrow included, that calls itself with no guard before the call. A proxy for unbounded stack. |
-| `cyclomatic-complexity` | JSF AV 3, NASA SWE-220, NIST SP 500-235, McCabe | spine | McCabe complexity over the limit, counted exactly like ESLint's core `complexity`. |
-| `cognitive-complexity` | Campbell, not a safety standard | spine | Nesting-weighted complexity over Sonar's 15. |
-| `must-use-result` | JSF AV 115, AUTOSAR A0-1-2, Power of 10 rule 7 | default | A dropped `Result`. `void` says you meant it. |
-| `require-using` | AUTOSAR A18-5-2, JPL D-60411 rule 9, stretched | default | A disposable local that nothing releases or hands on. `using` releases it. |
-| `no-weak-random` | GLI-19 §5.3.1, NV TS1 §1.400(2)(b), 25 CFR 547.14(c)(1) | gaming | Reading `Math.random`. A proxy: it can't tell outcome code from UI code. |
-| `no-modulo-bias` | 25 CFR 547.14(f)(2), (f)(4), GLI-19 §5.2.3(a) | gaming | `%` and multiply-and-floor on bits from `getRandomValues` or `randomBytes`. A proxy: bits passed through a function get past it. |
+| [`require-assertion-density`](packages/eslint-plugin-mission-adjacent/docs/rules/require-assertion-density.md) | Power of 10 rule 5 | spine | Functions with fewer assertions than the minimum. Power of 10 asks for an average of two. This asks it of every function over a few statements. Off in test files. |
+| [`bounded-loops`](packages/eslint-plugin-mission-adjacent/docs/rules/bounded-loops.md) | Power of 10 rule 2 | spine | `while (true)` and `for (;;)` with no `break`, `return` or `throw` that leaves the loop. A proxy: it catches the obvious cases, it can't prove a bound. |
+| [`no-unbounded-recursion`](packages/eslint-plugin-mission-adjacent/docs/rules/no-unbounded-recursion.md) | Power of 10 rule 1, JSF AV 119, AUTOSAR A7-5-2 | spine | A function, arrow included, that calls itself with no guard before the call. A proxy for unbounded stack. |
+| [`cyclomatic-complexity`](packages/eslint-plugin-mission-adjacent/docs/rules/cyclomatic-complexity.md) | JSF AV 3, NASA SWE-220, NIST SP 500-235, McCabe | spine | McCabe complexity over the limit, counted exactly like ESLint's core `complexity`. |
+| [`cognitive-complexity`](packages/eslint-plugin-mission-adjacent/docs/rules/cognitive-complexity.md) | Campbell, not a safety standard | spine | Nesting-weighted complexity over Sonar's 15. |
+| [`must-use-result`](packages/eslint-plugin-mission-adjacent/docs/rules/must-use-result.md) | JSF AV 115, AUTOSAR A0-1-2, Power of 10 rule 7 | default | A dropped `Result`. `void` says you meant it. |
+| [`require-using`](packages/eslint-plugin-mission-adjacent/docs/rules/require-using.md) | AUTOSAR A18-5-2, JPL D-60411 rule 9, stretched | default | A disposable local that nothing releases or hands on. `using` releases it. |
+| [`no-weak-random`](packages/eslint-plugin-mission-adjacent/docs/rules/no-weak-random.md) | GLI-19 §5.3.1, NV TS1 §1.400(2)(b), 25 CFR 547.14(c)(1) | gaming | Reading `Math.random`. A proxy: it can't tell outcome code from UI code. |
+| [`no-modulo-bias`](packages/eslint-plugin-mission-adjacent/docs/rules/no-modulo-bias.md) | 25 CFR 547.14(f)(2), (f)(4), GLI-19 §5.2.3(a) | gaming | `%` and multiply-and-floor on bits from `getRandomValues` or `randomBytes`. A proxy: bits passed through a function get past it. |
 
 `must-use-result` and `require-using` need type information.
 
@@ -378,6 +382,8 @@ The harness checks. CI runs all but the last. Details in
 | `verify:postgres` | each Postgres sample fires under the rigor it claims |
 | `verify:go` | each Go sample fires under the rigor it claims, and every linter strict turns on has one. Needs Go 1.26 or later |
 | `check:applicability` | the table matches the JSON, every rule it names is on, every rule strict runs is covered |
+| `check:examples` | `docs/examples/` matches what golangci-lint and squawk say about the samples now |
+| `check:rule-docs` | each rule page's Fails snippets fire the rule and its Passes snippets don't |
 | `test:install` | the installer, end to end, in scratch repos. Needs the network, so `pnpm test` skips it |
 | `check:suppressions` | no file's suppression count went up. For target repos to copy |
 

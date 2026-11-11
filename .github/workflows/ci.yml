@@ -85,6 +85,14 @@ jobs:
       - name: Applicability table
         run: pnpm --filter harness check:applicability
 
+      # Generated from the samples, with the messages the tools give now.
+      - name: Examples pages
+        run: pnpm --filter harness check:examples
+
+      # Fails and Passes snippets in the plugin's rule pages, linted for real.
+      - name: Rule doc snippets
+        run: pnpm --filter harness check:rule-docs
+
       # Builds a release folder and installs it into scratch repos, including
       # the failure paths. Needs the network for pnpm install.
       - name: Installer

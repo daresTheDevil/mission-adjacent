@@ -6,6 +6,14 @@ This flags a local `const` or `let` holding something disposable (its type is as
 
 Needs type information, TypeScript 5.4 or later, and `esnext.disposable` (or a lib that includes it) in the tsconfig. Without that lib there's no `Disposable` to check against, and the rule reports nothing at all.
 
+<!-- check-setup
+interface Handle extends Disposable {
+  readLine(): string;
+}
+declare function open(path: string): Handle;
+declare const CONFIG_PATH: string;
+-->
+
 ## TypeScript
 
 ### Fails

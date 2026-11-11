@@ -14,7 +14,10 @@
     "verify:go": "tsx src/verify-go.ts",
     "check:suppressions": "tsx src/check-suppressions.ts",
     "applicability": "tsx src/gen-applicability.ts",
-    "check:applicability": "tsx src/gen-applicability.ts --check"
+    "check:applicability": "tsx src/gen-applicability.ts --check",
+    "examples": "tsx src/gen-examples.ts",
+    "check:examples": "tsx src/gen-examples.ts --check",
+    "check:rule-docs": "tsx src/check-rule-docs.ts"
   },
   "dependencies": {
     "eslint-config-mission-adjacent": "workspace:*",

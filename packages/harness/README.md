@@ -97,6 +97,32 @@ samples, so a linter added without a sample still needs a row. Every row with a
 TypeScript verdict needs a Go verdict too. Gaming rows don't yet, since Go has no
 layers. Needs Go 1.26 or later on PATH.
 
+## `check:examples` and `examples`
+
+```sh
+pnpm --filter harness examples        # regenerate docs/examples/
+pnpm --filter harness check:examples  # fail if a page is stale
+```
+
+`docs/examples/go.md` and `postgres.md` show each sample's bad code, what the
+tool said about it, and the good code if there is one. The message comes from
+running golangci-lint or squawk, and the rigor is the lowest one it fired at.
+Each page cites the applicability rows for the rule, or its reason for having
+none. Needs Go and squawk, same as `verify:go` and `verify:postgres`.
+
+## `check:rule-docs`
+
+```sh
+pnpm --filter harness check:rule-docs
+```
+
+Lints every ts block under `### Fails` and `### Passes` in the plugin's rule
+pages, with the shipped config plus gaming and type information. Fails blocks
+have to fire the page's rule, Passes blocks can't. A page can put declarations
+its snippets need in a `<!-- check-setup ... -->` comment, which readers don't
+see. Pages with no Fails or Passes heading, like the two complexity rules, are
+skipped.
+
 ## `check:suppressions`
 
 ```sh

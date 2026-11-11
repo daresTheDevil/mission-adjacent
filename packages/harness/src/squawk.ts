@@ -23,8 +23,21 @@ export function configFor(rigor: Rigor): string {
 // REPACK doesn't exist before it.
 const PG_VERSION = '19';
 
+/** One squawk report. Line is 1-based here, squawk's own is 0-based. */
+export interface Violation {
+  readonly rule: string;
+  readonly line: number;
+  readonly message: string;
+  readonly help: string | null;
+}
+
 /** The rule names squawk reports for one file under one config. */
 export function fired(config: string, file: string): Set<string> {
+  return new Set(violations(config, file).map((violation) => violation.rule));
+}
+
+/** Everything squawk reports for one file under one config. */
+export function violations(config: string, file: string): Violation[] {
   const run = spawnSync(
     'squawk',
     ['--reporter', 'json', `--pg-version=${PG_VERSION}`, '--config', config, file],
@@ -43,18 +56,22 @@ export function fired(config: string, file: string): Set<string> {
   if (!Array.isArray(parsed)) {
     throw new Error(`squawk gave something other than a list for ${file}`);
   }
-  return new Set(parsed.map((violation: unknown) => ruleName(violation, file)));
+  return parsed.map((violation: unknown) => parseViolation(violation, file));
 }
 
-function ruleName(violation: unknown, file: string): string {
-  if (typeof violation !== 'object' || violation === null || !('rule_name' in violation)) {
-    throw new Error(`squawk gave a violation with no rule_name for ${file}`);
+function parseViolation(raw: unknown, file: string): Violation {
+  if (typeof raw !== 'object' || raw === null || !('rule_name' in raw) || !('line' in raw) || !('message' in raw)) {
+    throw new Error(`squawk gave a violation without rule_name, line and message for ${file}`);
   }
-  const name = violation.rule_name;
-  if (typeof name !== 'string') {
-    throw new Error(`squawk gave a non-string rule_name for ${file}`);
+  const { rule_name: rule, line, message } = raw;
+  const help = 'help' in raw ? raw.help : null;
+  if (typeof rule !== 'string' || typeof line !== 'number' || typeof message !== 'string') {
+    throw new Error(`squawk gave a violation with the wrong shape for ${file}`);
   }
-  return name;
+  if (help !== null && typeof help !== 'string') {
+    throw new Error(`squawk gave a non-string help for ${file}`);
+  }
+  return { rule, line: line + 1, message, help };
 }
 
 /** Every rule folder under `samples/postgres`, in name order. */
