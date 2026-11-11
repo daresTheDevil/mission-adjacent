@@ -1,6 +1,6 @@
 {
   "name": "eslint-plugin-mission-adjacent",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "ESLint rules taken from safety-critical coding standards and translated to TypeScript. Not certified for safety-critical use.",
   "keywords": [
     "eslint",

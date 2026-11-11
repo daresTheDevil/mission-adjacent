@@ -1,5 +1,11 @@
 # eslint-plugin-mission-adjacent
 
+## 0.3.0
+
+### Minor Changes
+
+- No change to the rules or the config. The release moves the install to `mission-adjacent/` at the repo root, out of `vendor/`, and adds Go: a golangci-lint config at baseline or strict, golangci-lint pinned in its own module file, and existing problems frozen at the install commit.
+
 ## 0.2.1
 
 ### Patch Changes
