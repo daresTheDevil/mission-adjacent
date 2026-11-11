@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/banner.png" alt="mission-adjacent: it's probably fine" width="100%">
+  <img src=".github/banner.jpg" alt="mission-adjacent: it's probably fine. A Mars lander tipped over in the dirt, giving a thumbs up." width="100%">
 </p>
 
 # mission-adjacent
