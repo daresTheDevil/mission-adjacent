@@ -4,6 +4,7 @@
  * only fails, to prove those failures leave the repo alone.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -98,6 +99,13 @@ function install(dir: string, args: string[], env?: NodeJS.ProcessEnv): Run {
 }
 
 const fromRelease = (): string[] => ['--from', release];
+
+// What build-release.sh puts in lint-main.go: one sha256 over both rules files.
+function rulesSum(releaseDir: string): string {
+  const hash = createHash('sha256');
+  for (const file of ['rules.go', 'rules-gaming.go']) hash.update(readFileSync(join(releaseDir, file)));
+  return hash.digest('hex');
+}
 
 function read(dir: string, path: string): string {
   return readFileSync(join(dir, path), 'utf8');
@@ -353,12 +361,18 @@ describe('a Go module', () => {
     expect(lint.out).toContain('jump.go:7:3: ruleguard: noGoto:');
   });
 
-  // golangci-lint's cache doesn't see the rules file. Without the clean, the
-  // second lint reports the old message from the cache.
-  it('clears the lint cache when a rerun changes the rules', () => {
+  it('builds the hash of the rules files into the wrapper', () => {
+    expect(read(release, 'lint-main.go')).toContain(`const rulesSum = "${rulesSum(release)}"\n`);
+    expect(read(join(ROOT, 'configs/go/lint'), 'main.go')).toContain('const rulesSum = "unreleased"\n');
+  });
+
+  // golangci-lint's cache doesn't read the rules files. The hash in the
+  // wrapper changes its binary, and so the cache salt, with no cache clean.
+  it('misses a warm lint cache when a rerun changes the rules', () => {
     const old = mkdtempSync(join(tmpdir(), 'ma-release-old-'));
     cpSync(release, old, { recursive: true });
     writeFileSync(join(old, 'rules.go'), read(old, 'rules.go').replace('`noGoto: ', '`noGoto: OLD '));
+    writeFileSync(join(old, 'lint-main.go'), read(old, 'lint-main.go').replace(rulesSum(release), rulesSum(old)));
     const env = { ...goEnv(), GOLANGCI_LINT_CACHE: mkdtempSync(join(tmpdir(), 'ma-golangci-cache-')) };
     const lint = (dir: string): Run =>
       sh(dir, 'go', ['run', '-mod=readonly', '-modfile=golangci-lint.mod', GOLANGCI_LINT, 'run', './...'], env);

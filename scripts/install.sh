@@ -448,17 +448,13 @@ require_rules_dsl() {
 }
 
 # A line comment above //go:build is allowed, so a rules file gets the stamp
-# too. Sets rules_changed when it replaces a different copy.
+# too.
 write_go_rules() {
   local file=$1
   {
     printf '// %s\n' "$stamp"
     cat "$release/$file"
-  } >"$work/$file"
-  if [ -f "$DIR/$file" ] && ! cmp -s "$work/$file" "$DIR/$file"; then
-    rules_changed=true
-  fi
-  cp "$work/$file" "$DIR/"
+  } >"$DIR/$file"
 }
 
 # The lint's own module file keeps golangci-lint's dependencies out of the
@@ -489,7 +485,6 @@ if $golang; then
       cat "$source"
     } >"$GO_LINT_DIR/${source##*/lint-}"
   done
-  rules_changed=false
   write_go_rules "$GO_RULES"
   case " $layers " in
     *' gaming '*) write_go_rules "$GO_GAMING_RULES" ;;
@@ -502,13 +497,6 @@ if $golang; then
     cat "$work/golangci-version.log" >&2
     die "go run couldn't build golangci-lint. The output is above"
   }
-  # golangci-lint's cache doesn't see the rules file, and would report the
-  # old rules on any package it has seen since. Other machines clear theirs by
-  # hand, as docs/adopting.md says.
-  if $rules_changed; then
-    # shellcheck disable=SC2086 # GOLANGCI_RUN is a command line, split on purpose.
-    $GOLANGCI_RUN cache clean || die "golangci-lint cache clean failed"
-  fi
 fi
 
 if $typescript; then

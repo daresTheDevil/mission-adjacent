@@ -64,6 +64,18 @@ cp "$root/configs/go/baseline.golangci.yml" "$root/configs/go/strict.golangci.ym
 for source in "$root"/configs/go/lint/*.go; do
   cp "$source" "$out/lint-${source##*/}"
 done
+# The wrapper carries the rules' hash, which is what makes a rules change miss
+# golangci-lint's cache. See rulesSum in configs/go/lint/main.go.
+rules_sum=$(node -e "
+  const hash = require('crypto').createHash('sha256');
+  for (const file of process.argv.slice(1)) hash.update(require('fs').readFileSync(file));
+  console.log(hash.digest('hex'));
+" "$out/rules.go" "$out/rules-gaming.go")
+placeholder='const rulesSum = "unreleased"'
+[ "$(grep -cxF "$placeholder" "$out/lint-main.go")" = 1 ] ||
+  die "lint/main.go doesn't have the line '$placeholder' exactly once"
+sed "s/^$placeholder\$/const rulesSum = \"$rules_sum\"/" "$out/lint-main.go" >"$out/lint-main.go.new"
+mv "$out/lint-main.go.new" "$out/lint-main.go"
 
 cat >"$out/release.txt" <<EOF
 tag=$tag

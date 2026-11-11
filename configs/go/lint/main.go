@@ -14,10 +14,15 @@ import (
 	"github.com/golangci/golangci-lint/v2/pkg/exitcodes"
 )
 
+// rulesSum is the sha256 of the ruleguard files this was released with.
+// build-release.sh fills it in. golangci-lint's cache never reads those files,
+// so their hash has to be in the binary for a rules change to miss the cache.
+const rulesSum = "unreleased"
+
 func main() {
 	// "(devel)" makes golangci-lint salt its cache with a hash of this binary,
-	// so a changed analyzer never gets old results.
-	info := commands.BuildInfo{GoVersion: runtime.Version(), Version: "(devel)", Commit: "?", Date: "(unknown)"}
+	// so a changed analyzer or rulesSum never gets old results.
+	info := commands.BuildInfo{GoVersion: runtime.Version(), Version: "(devel)", Commit: "rules " + rulesSum, Date: "(unknown)"}
 	if err := commands.Execute(info); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "The command is terminated due to an error: %v\n", err)
 		os.Exit(exitcodes.Failure)

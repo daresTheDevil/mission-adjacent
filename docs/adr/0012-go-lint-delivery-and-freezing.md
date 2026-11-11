@@ -42,7 +42,7 @@ Enforceability: static-lint (the configs and the pin), review (the choices)
 - Each Go repo carries a 926-line `golangci-lint.sum`. The first lint compiles golangci-lint, about 9 seconds on a laptop, then it's cached.
 - CI needs full history, or at least the pinned commit. Without it every frozen issue comes back and the build fails, which is the point.
 - What the freeze misses, in adopting.md: a frozen long function can keep growing without touching its `func` line, moved code brings its old issues back, and nothing records a count that goes down.
-- The lint cache ignores changes to a ruleguard rules file (golangci-lint#1999, open since 2021). CI's cache key includes the stamp.
+- The lint cache ignores changes to a ruleguard rules file (golangci-lint#1999, open since 2021). The wrapper reports version `(devel)`, so golangci-lint salts its cache with a hash of the wrapper binary, and each release builds the rules' sha256 into that binary. A hand edit to an installed rules file still gets old results.
 - Every golangci-lint bump gets the same check as typescript-eslint in [0004](0004-config-layers-strict-type-checked.md): linter defaults and IDs rechecked, samples rerun.
 - golangci-lint is GPL-3.0. Building and running it in CI is fine. A custom binary that leaves CI needs a look first. The wrapper is built on the target's machines and never shipped as a binary. GPL-3.0 §2: "You may make, run and propagate covered works that you do not convey, without conditions". My reading, not a lawyer's.
 - Stock golangci-lint can't run the strict config, since it doesn't know `norecursion`.

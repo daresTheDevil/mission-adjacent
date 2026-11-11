@@ -143,14 +143,7 @@ The installer owns `.golangci.yml`. golangci-lint has no include, so there's now
 
 `mission-adjacent/rules.go` holds the rules golangci-lint has no linter for, like the goto ban. gocritic runs them through ruleguard, and nothing else from gocritic is on. The build tag keeps the file out of your build. It sits in a plain folder because `go mod tidy` skips dot folders, and would drop the dsl requirement the rules need. A rules file that won't load fails the lint.
 
-golangci-lint's cache doesn't see the rules file ([golangci-lint#1999](https://github.com/golangci/golangci-lint/issues/1999)). A warm cache keeps reporting the old rules, and hides a rules file that no longer loads. So:
-
-- In CI, put `.golangci.yml` and `mission-adjacent/rules*.go` in the lint cache key. They change on every rerun of the installer.
-- A rerun that changes the rules clears the cache on the machine that ran it. Everyone else clears theirs once after pulling the change:
-
-```sh
-go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint cache clean
-```
+golangci-lint's cache doesn't read the rules files ([golangci-lint#1999](https://github.com/golangci/golangci-lint/issues/1999)). So each release puts their hash in `mission-adjacent/_lint/main.go`, and golangci-lint keys its cache on a hash of that binary. Pull an upgrade and the old results stop matching. Nobody has to clear anything. Edit a rules file by hand and the cache won't notice, but the next install overwrites it anyway.
 
 Don't run `--fix` on the whole repo. govet and staticcheck fix the same `fmt.Printf(s)` two different ways, and the result compiles and prints a literal `%s`.
 
