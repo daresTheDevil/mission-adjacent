@@ -1,0 +1,35 @@
+//go:build ruleguard
+
+// mission-adjacent ruleguard rules, gaming layer
+// What gosec G404 can't say about the outcome RNG. Same format as rules.go.
+// They can't tell outcome code from other code, or see a PRNG from another
+// module. Review covers the rest.
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+// GLI-19 §5.3.1. G404 flags math/rand's functions and rand.New, but not a
+// source built and used by hand.
+func noWeakRandom(m dsl.Matcher) {
+	m.Import("math/rand")
+	m.Match(`rand.NewSource($*_)`).
+		Report(`noWeakRandom: a math/rand source isn't cryptographically strong, use crypto/rand (GLI-19 §5.3.1)`)
+}
+
+// Same for math/rand/v2. ChaCha8 is strong, but the caller picks its seed.
+func noWeakRandomV2(m dsl.Matcher) {
+	m.Import("math/rand/v2")
+	m.Match(`rand.NewChaCha8($*_)`, `rand.NewPCG($*_)`).
+		Report(`noWeakRandomV2: a seeded source is as predictable as its seed, use crypto/rand (GLI-19 §5.3.1)`)
+}
+
+// 25 CFR 547.14(f). Only bits decoded and scaled in one expression. Bits that
+// go through a variable first get past it.
+func noModuloBias(m dsl.Matcher) {
+	m.Import("encoding/binary")
+	m.Match(
+		`binary.$_.Uint64($_) % $_`, `binary.$_.Uint32($_) % $_`, `binary.$_.Uint16($_) % $_`,
+		`binary.$_.Uint64($_) * $_`, `binary.$_.Uint32($_) * $_`, `binary.$_.Uint16($_) * $_`,
+		`$_ * binary.$_.Uint64($_)`, `$_ * binary.$_.Uint32($_)`, `$_ * binary.$_.Uint16($_)`,
+	).Report(`noModuloBias: biased unless n divides the range, use crypto/rand.Int (25 CFR 547.14(f))`)
+}

@@ -1768,6 +1768,28 @@
         "why": "The manual (18, §9.3) says random() is \"not suitable for cryptographic applications\". Review: \"No outcome is drawn with random() in SQL.\"",
         "enforcedBy": [],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "math/rand and math/rand/v2 both say they \"should not be used for security-sensitive work\". gosec G404 flags their functions and rand.New. noWeakRandom and noWeakRandomV2 flag a source built by hand, which G404 misses. None of them can tell outcome code from other code, or see a PRNG from another module, so review still checks: \"Outcomes come from crypto/rand, never math/rand or a seeded PRNG.\"",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G404",
+            "in": "gaming"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "ruleguard-noWeakRandom",
+            "in": "gaming"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "ruleguard-noWeakRandomV2",
+            "in": "gaming"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -1795,6 +1817,18 @@
         "why": "Review: \"No game outcome is scaled in SQL.\"",
         "enforcedBy": [],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "x % n on random bits is biased unless n divides the range. noModuloBias flags % and * applied straight to binary.*.Uint16, Uint32 or Uint64. Bits that go through a variable get past it, and it also fires on bits that aren't random, like a hash. crypto/rand.Int returns \"a uniform random value in [0, max)\". Review still checks: \"Ranges come from crypto/rand.Int, not % or * on random bytes.\"",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "ruleguard-noModuloBias",
+            "in": "gaming"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -1811,6 +1845,23 @@
         "why": "With outcomes from the OS CSPRNG there is no seed to get wrong. Review, only for a hand-rolled generator: \"The seed comes from the OS CSPRNG, not a timestamp or a constant, and two instances can't share one.\"",
         "enforcedBy": [],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "crypto/rand has no seed to get wrong. The gaming rules flag math/rand sources and ChaCha8 and PCG, which all take the caller's seed. Review, only for a hand-rolled generator: \"The seed comes from the OS CSPRNG, not a timestamp or a constant, and two instances can't share one.\"",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "ruleguard-noWeakRandom",
+            "in": "gaming"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "ruleguard-noWeakRandomV2",
+            "in": "gaming"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -1829,6 +1880,12 @@
         "proxy": false
       },
       "postgres": {
+        "applies": "yes",
+        "why": "Review: \"Outside the scaler's rejection loop, nothing re-draws, skips or reorders RNG output, and nothing that picks an outcome reads hold, RTP or past payouts.\"",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "go": {
         "applies": "yes",
         "why": "Review: \"Outside the scaler's rejection loop, nothing re-draws, skips or reorders RNG output, and nothing that picks an outcome reads hold, RTP or past payouts.\"",
         "enforcedBy": [],
@@ -1855,6 +1912,12 @@
         "why": "Review: \"No env var, flag, header or config key reaches the RNG, the scaler or the paytable unless it's in the submitted documentation.\"",
         "enforcedBy": [],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Review: \"No env var, flag, header or config key reaches the RNG, the scaler or the paytable unless it's in the submitted documentation.\"",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -1875,6 +1938,12 @@
       "postgres": {
         "applies": "yes",
         "why": "No squawk rule flags real, double precision or money columns. Review: \"Meters and money are whole credits or cents, or a decimal type. No float arithmetic on them.\"",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "No rule. forbidigo can flag float64, but which packages hold money is per repo, and across a whole repo it fires on every float. Review: \"Meters and money are whole credits or cents, or a decimal type. No float arithmetic on them.\"",
         "enforcedBy": [],
         "proxy": false
       }
@@ -1906,6 +1975,18 @@
           {
             "tool": "squawk",
             "rule": "prefer-bigint-over-smallint",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "int64 holds ten digits. int doesn't on 32-bit. gosec G115 already runs at baseline and flags a conversion that can overflow, so the layer adds nothing. It can't tell a meter from any other integer. Rollover is review: \"Each meter wraps at its published modulus in one function, and every consumer computes deltas modulo the same value.\"",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "gosec-G115",
             "in": "baseline"
           }
         ],
@@ -1948,6 +2029,12 @@
         "why": "Review: \"Rounding mode and increment are named constants used by one function, and they match the player-facing rules.\"",
         "enforcedBy": [],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Review: \"Rounding mode and increment are named constants used by one function, and they match the player-facing rules.\"",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -1975,6 +2062,12 @@
         "why": "Review: \"No seed or fixture migrations run in production.\"",
         "enforcedBy": [],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "go build leaves _test.go files out by itself. Nothing stops a debug handler like net/http/pprof being imported. Review: \"No debug handlers, test fixtures or dev-only flags are wired into a production build.\"",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -1989,6 +2082,12 @@
       "typescript": {
         "applies": "yes",
         "why": "A dependency-cruiser rule could stop client code importing outcome or RNG modules. Not built. Review: \"Nothing in the client bundle draws or decides an outcome.\"",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "A depguard rule could stop client code importing outcome or RNG packages. Not built. Review: \"Nothing in the client draws or decides an outcome.\"",
         "enforcedBy": [],
         "proxy": false
       }
@@ -2022,6 +2121,23 @@
         "why": "Ops, not lint: data checksums on the cluster.",
         "enforcedBy": [],
         "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "On a server this means fail closed. errcheck catches a dropped error and nilerr one that's checked and then dropped. Neither proves a failed integrity check stops play.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "errcheck",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "nilerr",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -2040,6 +2156,12 @@
         "proxy": false
       },
       "postgres": {
+        "applies": "yes",
+        "why": "Review: \"Game state is persisted before the outcome is shown, and a restart resumes or resolves every open round.\"",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "go": {
         "applies": "yes",
         "why": "Review: \"Game state is persisted before the outcome is shown, and a restart resumes or resolves every open round.\"",
         "enforcedBy": [],
@@ -2064,6 +2186,12 @@
       "postgres": {
         "applies": "yes",
         "why": "Review: \"Each table holding money or game config has a trigger writing old row, new row, actor and reason to an audit table the application role can't update or delete.\"",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Review: \"The code that changes money or game config records who, why, and the before and after values, in the same transaction as the change.\"",
         "enforcedBy": [],
         "proxy": false
       }
@@ -2110,6 +2238,12 @@
           }
         ],
         "proxy": true
+      },
+      "go": {
+        "applies": "yes",
+        "why": "Review: \"Timestamps come from the database or one server clock, never the client.\"",
+        "enforcedBy": [],
+        "proxy": false
       }
     }
   ],

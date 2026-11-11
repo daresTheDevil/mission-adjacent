@@ -27,6 +27,8 @@ GO_FREEZE_CHECK=check-go-freeze.sh
 # The ruleguard rules. A plain folder, since go mod tidy skips dot folders and
 # would drop the requirement below.
 GO_RULES=rules.go
+GO_GAMING_RULES=rules-gaming.go
+GOLANGCI_COMPOSE=compose-golangci.sh
 # The rules import this, so it has to resolve in the repo's own module.
 GO_RULES_DSL=github.com/quasilyte/go-ruleguard/dsl
 # go run, not go tool: go tool ignores -mod, so it refuses any repo with a
@@ -251,7 +253,8 @@ for file in "$plugin" "$config" install-edit.mjs "$rigor.squawk.toml"; do
   [ -f "$release/$file" ] || die "release $tag has no $file"
 done
 if $golang; then
-  for file in "$rigor.golangci.yml" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$GO_FREEZE_CHECK" "$GO_RULES"; do
+  for file in "$rigor.golangci.yml" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$GO_FREEZE_CHECK" "$GO_RULES" \
+    "$GO_GAMING_RULES" "$GOLANGCI_COMPOSE"; do
     [ -f "$release/$file" ] || die "release $tag has no $file"
   done
   [ "$(grep -c '^issues:$' "$release/$rigor.golangci.yml")" -eq 1 ] ||
@@ -293,6 +296,9 @@ if $golang; then
   for path in "$GOLANGCI_FILE" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$DIR/$GO_FREEZE_CHECK" "$DIR/$GO_RULES" go.sum; do
     check_not_ignored "$path"
   done
+  case " $layers " in
+    *' gaming '*) check_not_ignored "$DIR/$GO_GAMING_RULES" ;;
+  esac
 fi
 if $typescript; then
   for path in "$DIR/$plugin" "$DIR/$config" "$ESLINT_FILE" eslint-suppressions.json; do
@@ -435,9 +441,26 @@ require_rules_dsl() {
   fi
 }
 
+# A line comment above //go:build is allowed, so a rules file gets the stamp
+# too. Sets rules_changed when it replaces a different copy.
+write_go_rules() {
+  local file=$1
+  {
+    printf '// %s\n' "$stamp"
+    cat "$release/$file"
+  } >"$work/$file"
+  if [ -f "$DIR/$file" ] && ! cmp -s "$work/$file" "$DIR/$file"; then
+    rules_changed=true
+  fi
+  cp "$work/$file" "$DIR/"
+}
+
 # The lint's own module file keeps golangci-lint's dependencies out of the
 # repo's go.mod. Building it once here fails the install, not the repo's CI.
 if $golang; then
+  # shellcheck disable=SC2086 # layer names are plain words, checked above.
+  bash "$release/$GOLANGCI_COMPOSE" "$release/$rigor.golangci.yml" $layers >"$work/golangci.yml" ||
+    die "couldn't add layers '$layers' to the Go config"
   {
     printf '# %s\n' "$stamp"
     awk -v pin="$go_from" '
@@ -447,20 +470,16 @@ if $golang; then
         print "  # linted. install.sh keeps it, and check-go-freeze.sh fails if it moves."
         print "  new-from-rev: " pin
       }
-    ' "$release/$rigor.golangci.yml"
+    ' "$work/golangci.yml"
   } >"$GOLANGCI_FILE"
   cp "$release/$GOLANGCI_MOD" "$release/$GOLANGCI_SUM" .
   cp "$release/$GO_FREEZE_CHECK" "$DIR/"
-  # A line comment above //go:build is allowed, so this one gets the stamp too.
-  {
-    printf '// %s\n' "$stamp"
-    cat "$release/$GO_RULES"
-  } >"$work/$GO_RULES"
   rules_changed=false
-  if [ -f "$DIR/$GO_RULES" ] && ! cmp -s "$work/$GO_RULES" "$DIR/$GO_RULES"; then
-    rules_changed=true
-  fi
-  cp "$work/$GO_RULES" "$DIR/"
+  write_go_rules "$GO_RULES"
+  case " $layers " in
+    *' gaming '*) write_go_rules "$GO_GAMING_RULES" ;;
+    *) rm -f "$DIR/$GO_GAMING_RULES" ;;
+  esac
   require_rules_dsl
   echo "Building golangci-lint."
   # shellcheck disable=SC2086 # GOLANGCI_RUN is a command line, split on purpose.

@@ -43,11 +43,11 @@ const TOOLS: Record<OtherStack, readonly Tool[]> = {
   python: ['ruff', 'pyright'],
 };
 
-/** A rule in another stack's tool, on at one rigor. */
+/** A rule in another stack's tool, on at one rigor, or only with a layer. */
 export interface ToolEnforcement {
   readonly tool: Tool;
   readonly rule: string;
-  readonly in: Rigor;
+  readonly in: Rigor | Layer;
   readonly note?: string;
 }
 
@@ -102,13 +102,16 @@ export type ResolvedRules = Readonly<Record<string, Linter.RuleEntry | undefined
 export type Configs = Readonly<Record<CoreExport, ResolvedRules>> &
   Readonly<Partial<Record<Layer, ResolvedRules>>>;
 
-/** Whether `rule` is on at `rigor` in one stack's shipped config. */
-export type ToolResolver = (tool: Tool, rule: string, rigor: Rigor) => boolean;
+/**
+ * Whether `rule` is on at a rigor in one stack's shipped config. For a layer,
+ * whether it's on with the layer and off without it.
+ */
+export type ToolResolver = (tool: Tool, rule: string, at: Rigor | Layer) => boolean;
 
 /** What one stack's shipped config runs. */
 export interface StackResolver {
   readonly isOn: ToolResolver;
-  /** Every rule strict runs, as `<tool>/<rule>`. Each needs a row or a reason it has none. */
+  /** Every rule strict runs, with every layer on, as `<tool>/<rule>`. Each needs a row or a reason it has none. */
   readonly strict: readonly string[];
 }
 
@@ -189,12 +192,13 @@ function typescriptProblems(
 }
 
 function toolProblems(
-  id: string,
+  row: Row,
   stack: OtherStack,
   verdict: LanguageVerdict,
   resolvers: Resolvers,
   mentioned: Set<string>,
 ): string[] {
+  const id = row.id;
   const found: string[] = [];
   for (const enforcement of verdict.enforcedBy) {
     if ('rung' in enforcement) {
@@ -202,6 +206,10 @@ function toolProblems(
     }
     if (!('tool' in enforcement)) {
       found.push(`${id}: ${stack} can only name a tool rule or a rung`);
+      continue;
+    }
+    if (isLayer(enforcement.in) && row.layer !== enforcement.in) {
+      found.push(`${id}: only a ${enforcement.in} row can name the ${enforcement.in} layer`);
       continue;
     }
     if (!TOOLS[stack].includes(enforcement.tool)) {
@@ -240,16 +248,14 @@ export function problems(
     if (stacks.length === 0) {
       found.push(`${row.id}: names no stack`);
     }
-    // There are no Go layers yet, so only core rows need a Go verdict.
-    const languageRow = row.layer === undefined && row.typescript !== undefined;
-    if (resolvers.go !== undefined && languageRow && row.go === undefined) {
+    if (resolvers.go !== undefined && row.typescript !== undefined && row.go === undefined) {
       found.push(`${row.id}: has a TypeScript verdict and no Go verdict`);
     }
     for (const [stack, verdict] of stacks) {
       found.push(
         ...(stack === 'typescript'
           ? typescriptProblems(row, verdict, configs, mentioned)
-          : toolProblems(row.id, stack, verdict, resolvers, mentioned)),
+          : toolProblems(row, stack, verdict, resolvers, mentioned)),
       );
     }
   }

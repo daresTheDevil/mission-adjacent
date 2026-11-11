@@ -1,8 +1,8 @@
 # Go examples
 
-<!-- Generated from samples/go/. Edit a sample, then run `pnpm --filter harness examples`. -->
+<!-- Generated from samples/go/ and samples/go-gaming/. Edit a sample, then run `pnpm --filter harness examples`. -->
 
-What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, `govet` alone is govet's default analyzers, and `ruleguard-noGoto` is the `noGoto` rule in `configs/go/rules.go`. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet under both. The message is golangci-lint's own.
+What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, `govet` alone is govet's default analyzers, and `ruleguard-noGoto` is the `noGoto` rule in `configs/go/rules.go`. The gaming layer's rules come last. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor or layer it says, and each good one has to stay quiet under every config. The message is golangci-lint's own.
 
 - [bodyclose](#bodyclose)
 - [errcheck](#errcheck)
@@ -31,6 +31,10 @@ What each check in the Go configs flags. A folder named `gosec-G115` is gosec ru
 - [sqlclosecheck](#sqlclosecheck)
 - [staticcheck](#staticcheck)
 - [unused](#unused)
+- [gosec-G404](#gosec-g404)
+- [ruleguard-noModuloBias](#ruleguard-nomodulobias)
+- [ruleguard-noWeakRandom](#ruleguard-noweakrandom)
+- [ruleguard-noWeakRandomV2](#ruleguard-noweakrandomv2)
 
 ## bodyclose
 
@@ -91,7 +95,7 @@ bad.go:7: response body must be closed (bodyclose)
 
 ## errcheck
 
-Baseline. Cited by P10-7, JSF AV 115, AUTOSAR A0-1-2 and NUREG/CR-6463 4.2.2.1 in [applicability](../applicability.md).
+Baseline. Cited by P10-7, JSF AV 115, AUTOSAR A0-1-2, NUREG/CR-6463 4.2.2.1 and DATA-1 in [applicability](../applicability.md).
 
 <table>
 <tr><th>Fails</th><th>Passes</th></tr>
@@ -783,7 +787,7 @@ bad.go:11: G109: Potential Integer overflow made by strconv.Atoi result
 
 ## gosec-G115
 
-Baseline. Cited by JSF AV 15, JSF AV 180 and AUTOSAR A4-7-1 in [applicability](../applicability.md).
+Baseline. Cited by JSF AV 15, JSF AV 180, AUTOSAR A4-7-1 and MONEY-2 in [applicability](../applicability.md).
 
 <table>
 <tr><th>Fails</th><th>Passes</th></tr>
@@ -1070,7 +1074,7 @@ bad.go:5: Magic number: 24, in <return> detected (mnd)
 
 ## nilerr
 
-Baseline. Cited by P10-7 and JSF AV 115 in [applicability](../applicability.md).
+Baseline. Cited by P10-7, JSF AV 115 and DATA-1 in [applicability](../applicability.md).
 
 <table>
 <tr><th>Fails</th><th>Passes</th></tr>
@@ -1604,4 +1608,233 @@ golangci-lint says:
 
 ```text
 bad.go:3: func helper is unused (unused)
+```
+
+## gosec-G404
+
+Gaming layer, at either rigor. Cited by RNG-1 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import "math/rand/v2"
+
+const sides = 6
+
+// Roll draws from math/rand, which makes no promise of unpredictability.
+func Roll() int {
+	return rand.IntN(sides) + 1
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"crypto/rand"
+	"math/big"
+)
+
+const sides = 6
+
+// Roll draws from the OS CSPRNG, without bias.
+func Roll() (int64, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(sides))
+	if err != nil {
+		return 0, err
+	}
+	return n.Int64() + 1, nil
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:9: G404: Use of weak random number generator (math/rand or math/rand/v2
+  instead of crypto/rand) (gosec)
+```
+
+## ruleguard-noModuloBias
+
+Gaming layer, at either rigor. Cited by RNG-2 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"crypto/rand"
+	"encoding/binary"
+)
+
+const sides = 6
+
+// Roll takes strong bits and then biases them with %.
+func Roll() uint64 {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return binary.BigEndian.Uint64(b[:])%sides + 1
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"crypto/rand"
+	"math/big"
+)
+
+const sides = 6
+
+// Roll draws from the OS CSPRNG, without bias.
+func Roll() (int64, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(sides))
+	if err != nil {
+		return 0, err
+	}
+	return n.Int64() + 1, nil
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:14: ruleguard: noModuloBias: biased unless n divides the range, use
+  crypto/rand.Int (25 CFR 547.14(f)) (gocritic)
+```
+
+## ruleguard-noWeakRandom
+
+Gaming layer, at either rigor. Cited by RNG-1 and RNG-3 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import "math/rand"
+
+const sides = 6
+
+// Roll builds its own math/rand source, which G404 doesn't look at.
+func Roll(seed int64) int64 {
+	return rand.NewSource(seed).Int63()%sides + 1
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"crypto/rand"
+	"math/big"
+)
+
+const sides = 6
+
+// Roll draws from the OS CSPRNG, without bias.
+func Roll() (int64, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(sides))
+	if err != nil {
+		return 0, err
+	}
+	return n.Int64() + 1, nil
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:9: ruleguard: noWeakRandom: a math/rand source isn't cryptographically
+  strong, use crypto/rand (GLI-19 §5.3.1) (gocritic)
+```
+
+## ruleguard-noWeakRandomV2
+
+Gaming layer, at either rigor. Cited by RNG-1 and RNG-3 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import "math/rand/v2"
+
+const sides = 6
+
+// Roll seeds ChaCha8 itself, so anyone with the seed knows every roll.
+func Roll(seed [32]byte) uint64 {
+	return rand.NewChaCha8(seed).Uint64()%sides + 1
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"crypto/rand"
+	"math/big"
+)
+
+const sides = 6
+
+// Roll draws from the OS CSPRNG, without bias.
+func Roll() (int64, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(sides))
+	if err != nil {
+		return 0, err
+	}
+	return n.Int64() + 1, nil
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:9: ruleguard: noWeakRandomV2: a seeded source is as predictable as its
+  seed, use crypto/rand (GLI-19 §5.3.1) (gocritic)
 ```

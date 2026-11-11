@@ -33,6 +33,7 @@ What it writes:
 | `golangci-lint.mod`, `golangci-lint.sum` | golangci-lint pinned, in a module file of its own so its dependencies stay out of your `go.mod`. |
 | `mission-adjacent/check-go-freeze.sh` | Fails CI when the Go freeze commit moves. Go repos only. |
 | `mission-adjacent/rules.go` | ruleguard rules, which gocritic runs. Go repos only. |
+| `mission-adjacent/rules-gaming.go` | The gaming layer's ruleguard rules. Go repos with `--layer gaming` only. |
 | `go.mod`, `go.sum` | A requirement on `github.com/quasilyte/go-ruleguard/dsl`, which `rules.go` imports. A repo that vendors also gets `go mod vendor`. |
 
 Every copied text file starts with the stamp. Don't edit them. A rerun replaces them.
@@ -133,13 +134,15 @@ go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lin
 
 The first run downloads and compiles golangci-lint through your module proxy, about a minute of CPU. After that it's cached. `go tool` would be shorter, but it refuses any repo with a `vendor/` folder. [ADR 0012](adr/0012-go-lint-delivery-and-freezing.md) has the reasons for all of this.
 
+With `--layer gaming`, `.golangci.yml` gets gosec G404 and a second rules file, `mission-adjacent/rules-gaming.go`, at either rigor. golangci-lint has no include, so `compose-golangci.sh` in the release edits the rigor's config. `--layer none` takes both out.
+
 The installer owns `.golangci.yml`. golangci-lint has no include, so there's nowhere to put your own settings that a rerun won't replace. It refuses to install over a config it didn't write, including `.golangci.yaml`, `.toml` or `.json`, since golangci-lint reads only one.
 
 `mission-adjacent/rules.go` holds the rules golangci-lint has no linter for, like the goto ban. gocritic runs them through ruleguard, and nothing else from gocritic is on. The build tag keeps the file out of your build. It sits in a plain folder because `go mod tidy` skips dot folders, and would drop the dsl requirement the rules need. A rules file that won't load fails the lint.
 
 golangci-lint's cache doesn't see the rules file ([golangci-lint#1999](https://github.com/golangci/golangci-lint/issues/1999)). A warm cache keeps reporting the old rules, and hides a rules file that no longer loads. So:
 
-- In CI, put `.golangci.yml` and `mission-adjacent/rules.go` in the lint cache key. Both change on every rerun of the installer.
+- In CI, put `.golangci.yml` and `mission-adjacent/rules*.go` in the lint cache key. They change on every rerun of the installer.
 - A rerun that changes the rules clears the cache on the machine that ran it. Everyone else clears theirs once after pulling the change:
 
 ```sh

@@ -252,8 +252,9 @@ rigor, never in the core configs
 Gaming is the first. [`docs/applicability.md`](docs/applicability.md) has 16
 gaming rows under "Gaming layer": RNG, money arithmetic, what ships, data
 integrity and audit logs. Four of them point at rules every repo already runs.
-RNG-1 is enforced by `no-weak-random` and RNG-2 by `no-modulo-bias`. Most of the rest
-are review rows, with the wording a reviewer checks.
+RNG-1 is enforced by `no-weak-random` and RNG-2 by `no-modulo-bias`, and in Go by
+gosec G404 and three ruleguard rules. Most of the rest are review rows, with the
+wording a reviewer checks.
 
 Turn it on at install time. The release after v0.1.0 is the first with it:
 
@@ -263,8 +264,9 @@ bash "$dir/install.sh" v0.2.0 --rigor baseline --layer gaming
 
 That adds the config's `gaming` export to `mission-adjacent.eslint.mjs` and
 records the layer in the stamp, so a rerun keeps it. `--layer none` takes it off.
-The layer only has TypeScript rules so far. Without the installer, spread
-`gaming` after the rest:
+In a Go module it also adds G404 to `.golangci.yml` and writes
+`mission-adjacent/rules-gaming.go`. Postgres has no gaming rules. Without the
+installer, spread `gaming` after the rest:
 
 ```js
 import missionAdjacent, { gaming } from 'eslint-config-mission-adjacent';
@@ -362,11 +364,12 @@ The rest of the repo:
 
 - `configs/postgres/`: the two squawk configs.
 - `configs/go/`: the two golangci-lint configs, `golangci-lint.mod` pinning
-  golangci-lint for `go run -modfile`, and `rules.go`, the ruleguard rules.
+  golangci-lint for `go run -modfile`, and the ruleguard rules, `rules.go` and
+  `rules-gaming.go`. `scripts/compose-golangci.sh` adds a layer to a config.
 - `samples/<stack>/<rule>/`: a `bad` file each rule has to catch, and sometimes a
   `good` one it has to leave alone. `typescript/`, `postgres/` and `go/` so far,
-  plus `typescript-gaming/` for the layer. Go samples are named `<linter>` or
-  `<linter>-<rule>`.
+  plus `typescript-gaming/` and `go-gaming/` for the layer. Go samples are named
+  `<linter>`, `<linter>-<rule>` or `ruleguard-<rule>`.
 - `scripts/install.sh` and `scripts/install-edit.mjs`: the installer.
   `scripts/check-go-freeze.sh` goes into Go repos and fails CI when the freeze
   commit moves.

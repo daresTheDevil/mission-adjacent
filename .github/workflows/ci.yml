@@ -97,5 +97,5 @@ jobs:
       # the failure paths. Needs the network for pnpm install.
       - name: Installer
         run: |
-          shellcheck scripts/install.sh scripts/build-release.sh scripts/check-go-freeze.sh
+          shellcheck scripts/install.sh scripts/build-release.sh scripts/check-go-freeze.sh scripts/compose-golangci.sh
           pnpm --filter harness test:install

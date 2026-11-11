@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import type { Rigor, Table } from './applicability.js';
 import { citation, renderPage } from './examples.js';
 import type { Example, Finding, Page } from './examples.js';
-import { SAMPLES_DIR as GO_SAMPLES, configFor as goConfigFor, hits, lintSamples, targetOf } from './golangci.js';
+import { GAMING_SAMPLES_DIR, allSamples, configText as goConfigText, hits, lintSamples, targetOf } from './golangci.js';
 import type { Issue } from './golangci.js';
 import { readSamples } from './samples.js';
 import type { Sample } from './samples.js';
@@ -24,22 +24,25 @@ function goodFor(samples: readonly Sample[], rule: string): string | undefined {
 }
 
 function goPage(table: Table): Page {
-  const samples = readSamples(GO_SAMPLES, '.go');
-  const baseline = lintSamples(samples, goConfigFor('baseline'));
-  const strict = lintSamples(samples, goConfigFor('strict'));
+  const samples = allSamples();
+  const gaming = new Set(readSamples(GAMING_SAMPLES_DIR, '.go').map((sample) => sample.rule));
+  const baseline = lintSamples(samples, goConfigText('baseline'));
+  const strict = lintSamples(samples, goConfigText('strict'));
+  const strictGaming = lintSamples(samples, goConfigText('strict', ['gaming']));
   const matching = (issues: Map<string, Issue[]>, sample: Sample): Issue[] =>
     (issues.get(sample.path) ?? []).filter((issue) => hits(targetOf(sample.rule), issue));
   const examples = samples
     .filter((sample) => sample.kind === 'bad')
     .map((sample): Example => {
+      const layer = gaming.has(sample.rule);
       const rigor: Rigor = matching(baseline, sample).length > 0 ? 'baseline' : 'strict';
-      const findings: Finding[] = matching(strict, sample).map((issue) => ({
+      const findings: Finding[] = matching(layer ? strictGaming : strict, sample).map((issue) => ({
         line: issue.line,
         message: `${issue.text} (${issue.linter})`,
       }));
       return {
         rule: sample.rule,
-        rigor,
+        rigor: layer ? 'gaming' : rigor,
         bad: sample.code,
         findings,
         good: goodFor(samples, sample.rule),
@@ -48,9 +51,9 @@ function goPage(table: Table): Page {
     });
   return {
     title: 'Go examples',
-    source: 'samples/go/',
+    source: 'samples/go/ and samples/go-gaming/',
     intro:
-      'What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, `govet` alone is govet\'s default analyzers, and `ruleguard-noGoto` is the `noGoto` rule in `configs/go/rules.go`. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet under both. The message is golangci-lint\'s own.',
+      'What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, `govet` alone is govet\'s default analyzers, and `ruleguard-noGoto` is the `noGoto` rule in `configs/go/rules.go`. The gaming layer\'s rules come last. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor or layer it says, and each good one has to stay quiet under every config. The message is golangci-lint\'s own.',
     tool: 'golangci-lint',
     lang: 'go',
     ext: '.go',

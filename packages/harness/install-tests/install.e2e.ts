@@ -496,6 +496,47 @@ describe('a Go module with problems', () => {
   });
 });
 
+/** math/rand/v2 twice: G404 flags Uint64N, and only the gaming rules flag the seeded ChaCha8. */
+const WEAK_ROLL =
+  'package main\n\nimport "math/rand/v2"\n\nfunc roll(seed [32]byte) uint64 {\n' +
+  '\treturn rand.NewChaCha8(seed).Uint64() + rand.Uint64N(6)\n}\n\nfunc init() { println(roll([32]byte{})) }\n';
+
+describe('a Go module with the gaming layer', () => {
+  function installedWithGaming(): string {
+    const dir = scratch({ files: GO_MODULE });
+    const run = install(dir, ['--rigor', 'baseline', '--layer', 'gaming', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    commitAll(dir, 'install');
+    return dir;
+  }
+
+  it('writes the gaming rules, and they flag a weak random roll', () => {
+    const dir = installedWithGaming();
+    expect(read(dir, 'mission-adjacent/rules-gaming.go')).toBe(
+      `// mission-adjacent ${TAG} baseline layers=gaming\n${read(release, 'rules-gaming.go')}`,
+    );
+    expect(read(dir, '.golangci.yml')).toContain('        - G404\n');
+    expect(read(dir, '.golangci.yml')).toContain('${config-path}/mission-adjacent/rules-gaming.go\n');
+    writeFileSync(join(dir, 'roll.go'), WEAK_ROLL);
+    const lint = golangciLint(dir);
+    expect(lint.status, lint.out).toBe(1);
+    expect(lint.out).toContain('G404: Use of weak random number generator');
+    expect(lint.out).toContain('ruleguard: noWeakRandomV2:');
+  });
+
+  it('takes them out again with --layer none', () => {
+    const dir = installedWithGaming();
+    const rerun = install(dir, ['--layer', 'none', ...fromRelease()]);
+    expect(rerun.status, rerun.out).toBe(0);
+    expect(existsSync(join(dir, 'mission-adjacent/rules-gaming.go'))).toBe(false);
+    expect(read(dir, '.golangci.yml')).not.toContain('G404');
+    expect(read(dir, '.golangci.yml')).not.toContain('rules-gaming');
+    writeFileSync(join(dir, 'roll.go'), WEAK_ROLL);
+    const lint = golangciLint(dir);
+    expect(lint.status, lint.out).toBe(0);
+  });
+});
+
 describe('an install from v0.2.1 or earlier', () => {
   /** Puts an install back where those versions wrote it. */
   function moveToOldPlace(dir: string): void {

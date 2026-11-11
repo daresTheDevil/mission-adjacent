@@ -128,9 +128,11 @@ describe('problems', () => {
   describe('once Go has a config', () => {
     const resolvers = { go: { isOn: () => true, strict: [] } };
 
-    it('fails a core row with a TypeScript verdict and no Go verdict', () => {
-      expect(problems(table(row({ typescript: reviewOnly })), [], NO_CONFIGS, resolvers)).toEqual([
+    it('fails a row with a TypeScript verdict and no Go verdict, layer or not', () => {
+      const layered: Row = { ...row({ typescript: reviewOnly }), id: 'X-2', layer: 'gaming' };
+      expect(problems(table(row({ typescript: reviewOnly }), layered), [], NO_CONFIGS, resolvers)).toEqual([
         'X-1: has a TypeScript verdict and no Go verdict',
+        'X-2: has a TypeScript verdict and no Go verdict',
       ]);
     });
 
@@ -139,10 +141,29 @@ describe('problems', () => {
       expect(problems(table(both), [], NO_CONFIGS, resolvers)).toEqual([]);
     });
 
-    it('leaves layer rows and Postgres-only rows alone', () => {
-      const layered: Row = { ...row({ typescript: reviewOnly }), layer: 'gaming' };
-      const migration = row({ postgres: reviewOnly });
-      expect(problems(table(layered, migration), [], NO_CONFIGS, resolvers)).toEqual([]);
+    it('leaves Postgres-only rows alone', () => {
+      expect(problems(table(row({ postgres: reviewOnly })), [], NO_CONFIGS, resolvers)).toEqual([]);
+    });
+
+    const g404: LanguageVerdict = {
+      ...reviewOnly,
+      enforcedBy: [{ tool: 'golangci-lint', rule: 'gosec-G404', in: 'gaming' }],
+    };
+
+    it('lets a gaming row name a Go rule the layer turns on', () => {
+      const onlyWithLayer = { go: { isOn: (_t: unknown, rule: string, at: string) => at === 'gaming', strict: [] } };
+      const layered: Row = { ...row({ go: g404 }), layer: 'gaming' };
+      expect(problems(table(layered), [], NO_CONFIGS, onlyWithLayer)).toEqual([]);
+      const off = { go: { isOn: () => false, strict: [] } };
+      expect(problems(table(layered), [], NO_CONFIGS, off)).toEqual([
+        "X-1: golangci-lint gosec-G404 isn't on in go gaming",
+      ]);
+    });
+
+    it('refuses the gaming layer on a core row', () => {
+      expect(problems(table(row({ go: g404 })), [], NO_CONFIGS, resolvers)).toEqual([
+        'X-1: only a gaming row can name the gaming layer',
+      ]);
     });
   });
 

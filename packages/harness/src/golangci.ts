@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { Rigor } from './applicability.js';
+import type { Layer, Rigor } from './applicability.js';
+import { requiredFolders } from './go-config.js';
 import { readSamples } from './samples.js';
 import type { Sample } from './samples.js';
 
@@ -18,14 +19,50 @@ import type { Sample } from './samples.js';
 const root = (path: string): string => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 
 export const SAMPLES_DIR = root('samples/go');
+export const GAMING_SAMPLES_DIR = root('samples/go-gaming');
 const MODFILE = root('configs/go/golangci-lint.mod');
 const SUMFILE = root('configs/go/golangci-lint.sum');
-export const RULES_FILE = root('configs/go/rules.go');
+const COMPOSE = root('scripts/compose-golangci.sh');
 const GOLANGCI_LINT = 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint';
 const DSL = 'github.com/quasilyte/go-ruleguard/dsl';
+/** Every ruleguard file a config can name. The installer copies them to mission-adjacent/. */
+const RULES_FILES = ['rules.go', 'rules-gaming.go'];
 
-export function configFor(rigor: Rigor): string {
-  return root(`configs/go/${rigor}.golangci.yml`);
+const rulesPath = (file: string): string => root(`configs/go/${file}`);
+
+/** The config the installer writes for a rigor and layers, before the freeze line. */
+export function configText(rigor: Rigor, layers: readonly Layer[] = []): string {
+  const run = spawnSync('bash', [COMPOSE, root(`configs/go/${rigor}.golangci.yml`), ...layers], { encoding: 'utf8' });
+  if (run.error !== undefined) {
+    throw run.error;
+  }
+  if (run.status !== 0) {
+    throw new Error(`compose-golangci.sh ${rigor} ${layers.join(' ')} failed: ${run.stderr}`);
+  }
+  return run.stdout;
+}
+
+/** The sample folders a config's text needs: one per linter or rule it runs. */
+export function foldersFor(config: string): string[] {
+  return requiredFolders(enabledLinters(config), config, ruleguardSource(config));
+}
+
+/** The ruleguard files a config's `rules:` line names, concatenated. */
+export function ruleguardSource(yaml: string): string {
+  const line = /^\s+rules: (\S+)$/m.exec(yaml)?.[1];
+  if (line === undefined) {
+    return '';
+  }
+  return line
+    .split(',')
+    .map((path) => {
+      const file = /^\$\{config-path\}\/mission-adjacent\/([a-z-]+\.go)$/.exec(path)?.[1];
+      if (file === undefined || !RULES_FILES.includes(file)) {
+        throw new Error(`ruleguard rules: '${path}' isn't a file in configs/go/`);
+      }
+      return readFileSync(rulesPath(file), 'utf8');
+    })
+    .join('\n');
 }
 
 export interface Issue {
@@ -66,11 +103,14 @@ export function hits(target: Target, issue: Pick<Issue, 'linter' | 'text'>): boo
   return target.rule === undefined || issue.text.startsWith(`${target.rule}:`);
 }
 
-// golangci-lint's cache doesn't see the rules file, so a changed one would
-// report the old rules. One cache per version of the file.
+// golangci-lint's cache doesn't see the rules files, so a changed one would
+// report the old rules. One cache per version of them.
 function cacheDir(): string {
-  const hash = createHash('sha256').update(readFileSync(RULES_FILE)).digest('hex').slice(0, 16);
-  return join(tmpdir(), 'ma-golangci-cache', hash);
+  const hash = createHash('sha256');
+  for (const file of RULES_FILES) {
+    hash.update(readFileSync(rulesPath(file)));
+  }
+  return join(tmpdir(), 'ma-golangci-cache', hash.digest('hex').slice(0, 16));
 }
 
 function golangci(cwd: string, args: string[]): string {
@@ -111,7 +151,7 @@ function dslRequirement(): { require: string; sum: string } {
   return { require: `${DSL} ${version}`, sum: `${sum.join('\n')}\n` };
 }
 
-/** The linters a config turns on, as golangci-lint itself reads the file. */
+/** The linters a config turns on, as golangci-lint itself reads it. */
 export function enabledLinters(config: string): string[] {
   const dir = scratchModule([], config);
   let out: string;
@@ -133,16 +173,18 @@ export function enabledLinters(config: string): string[] {
   });
 }
 
-/** Laid out the way the installer leaves a repo: config at the top, rules under mission-adjacent/. */
+/** Laid out the way the installer leaves a repo: `config`, the text, at the top, rules under mission-adjacent/. */
 function scratchModule(samples: readonly Sample[], config: string): string {
   // Real path, since golangci-lint reports macOS's /var as /private/var.
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ma-go-samples-')));
   const dsl = dslRequirement();
   writeFileSync(join(dir, 'go.mod'), `module mission-adjacent/samples\n\ngo 1.26\n\nrequire ${dsl.require}\n`);
   writeFileSync(join(dir, 'go.sum'), dsl.sum);
-  copyFileSync(config, join(dir, '.golangci.yml'));
+  writeFileSync(join(dir, '.golangci.yml'), config);
   mkdirSync(join(dir, 'mission-adjacent'));
-  copyFileSync(RULES_FILE, join(dir, 'mission-adjacent', 'rules.go'));
+  for (const file of RULES_FILES) {
+    copyFileSync(rulesPath(file), join(dir, 'mission-adjacent', file));
+  }
   for (const sample of samples) {
     const pkg = join(dir, sample.rule, sample.kind);
     mkdirSync(pkg, { recursive: true });
@@ -151,7 +193,7 @@ function scratchModule(samples: readonly Sample[], config: string): string {
   return dir;
 }
 
-/** Issues per sample path, `<rule>/<kind>.go`, under one config. */
+/** Issues per sample path, `<rule>/<kind>.go`, under one config's text. */
 export function lintSamples(samples: readonly Sample[], config: string): Map<string, Issue[]> {
   const dir = scratchModule(samples, config);
   try {
@@ -163,10 +205,23 @@ export function lintSamples(samples: readonly Sample[], config: string): Map<str
   }
 }
 
-/** The sample folders whose bad sample fires its linter or rule under `rigor`'s config. */
-export function firingFolders(rigor: Rigor): Set<string> {
-  const bad = readSamples(SAMPLES_DIR, '.go').filter((sample) => sample.kind === 'bad');
-  const issues = lintSamples(bad, configFor(rigor));
+/** Core and gaming samples together. Folder names are unique across both. */
+export function allSamples(): Sample[] {
+  const samples = [...readSamples(SAMPLES_DIR, '.go'), ...readSamples(GAMING_SAMPLES_DIR, '.go')];
+  const seen = new Set<string>();
+  for (const sample of samples.filter((s) => s.kind === 'bad')) {
+    if (seen.has(sample.rule)) {
+      throw new Error(`samples/go/${sample.rule} and samples/go-gaming/${sample.rule} both exist`);
+    }
+    seen.add(sample.rule);
+  }
+  return samples;
+}
+
+/** The sample folders whose bad sample fires its linter or rule under a rigor and layers. */
+export function firingFolders(rigor: Rigor, layers: readonly Layer[] = []): Set<string> {
+  const bad = allSamples().filter((sample) => sample.kind === 'bad');
+  const issues = lintSamples(bad, configText(rigor, layers));
   const fires = (sample: Sample): boolean =>
     (issues.get(sample.path) ?? []).some((issue) => hits(targetOf(sample.rule), issue));
   return new Set(bad.filter(fires).map((sample) => sample.rule));

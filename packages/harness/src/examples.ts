@@ -3,7 +3,7 @@
  * the bad code, what the tool said about it, and the good code. The messages
  * come from running the tool, so a page can't claim more than the tool does.
  */
-import type { Rigor, Table, Tool } from './applicability.js';
+import type { Layer, Rigor, Table, Tool } from './applicability.js';
 import { toolRuleId } from './applicability.js';
 
 export interface Finding {
@@ -15,8 +15,8 @@ export interface Finding {
 export interface Example {
   /** The sample folder, which is the rule name. */
   readonly rule: string;
-  /** The lowest rigor it fired at. */
-  readonly rigor: Rigor;
+  /** The lowest rigor it fired at, or the layer that turns it on. */
+  readonly rigor: Rigor | Layer;
   readonly bad: string;
   /** What the tool reported on the bad sample for this rule. */
   readonly findings: readonly Finding[];
@@ -118,7 +118,7 @@ function renderExample(page: Page, example: Example): string[] {
   if (example.findings.length === 0) {
     throw new Error(`${example.rule}: the bad sample fired nothing`);
   }
-  const rigor = example.rigor === 'baseline' ? 'Baseline.' : 'Strict only.';
+  const rigor = { baseline: 'Baseline.', strict: 'Strict only.', gaming: 'Gaming layer, at either rigor.' }[example.rigor];
   const said = example.findings
     .flatMap((f) => wrap(`bad${page.ext}:${String(f.line)}: ${f.message}`))
     .join('\n');

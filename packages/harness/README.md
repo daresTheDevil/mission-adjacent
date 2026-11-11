@@ -20,7 +20,8 @@ named without its `mission-adjacent/` prefix. Every rule folder needs a `bad.ts`
 can't be skipped quietly. A new folder is picked up on the next run.
 
 Layer samples live in `samples/typescript-<layer>/<rule>/`, same rules. They're
-linted with `spine` plus the layer's export, the way a repo spreads it.
+linted with `spine` plus the layer's export, the way a repo spreads it. Go's are
+in `samples/go-<layer>/`, under `verify:go`.
 
 ## `verify:postgres`
 
@@ -47,6 +48,11 @@ revive and govet's extra analyzers get a folder per rule instead, like
 `gosec-G115` or `govet-shadow`. A bad sample has to fire its linter, or its rule
 when the folder names one, under strict, and under baseline exactly when it isn't
 in the script's strict-only list. A good sample has to leave both silent.
+
+`samples/go-gaming/` is the gaming layer, composed into each config by
+`scripts/compose-golangci.sh` the way the installer does it. Its bad samples
+have to fire at both rigors with the layer and stay quiet without it. Every good
+sample has to stay quiet under all four configs.
 
 gocritic runs only ruleguard, so its folders are `ruleguard-<rule>`, one per
 function in `configs/go/rules.go`. Each rule's message has to start with its
@@ -100,8 +106,9 @@ Go rows work the same way with golangci-lint. A rule is a sample folder under
 `samples/go/`, like `gosec-G115`, and it's on at a rigor when its bad sample
 fires under that config. What strict runs comes from the config, not the
 samples, so a linter added without a sample still needs a row. Every row with a
-TypeScript verdict needs a Go verdict too. Gaming rows don't yet, since Go has no
-layers. Needs Go 1.26 or later on PATH.
+TypeScript verdict needs a Go verdict too, gaming rows included. A gaming row can
+claim a Go rule `"in": "gaming"` when its sample fires with the layer and not
+without it. Needs Go 1.26 or later on PATH.
 
 ## `check:examples` and `examples`
 

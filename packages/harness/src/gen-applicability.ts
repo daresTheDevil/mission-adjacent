@@ -14,9 +14,8 @@ import config, { gaming, loud, spine } from 'eslint-config-mission-adjacent';
 import plugin from 'eslint-plugin-mission-adjacent';
 
 import { problems, render, toolRuleId } from './applicability.js';
-import type { ResolvedRules, Rigor, StackResolver, Table } from './applicability.js';
-import { requiredFolders } from './go-config.js';
-import { RULES_FILE, configFor as goConfigFor, enabledLinters, firingFolders } from './golangci.js';
+import type { Layer, ResolvedRules, Rigor, StackResolver, Table } from './applicability.js';
+import { configText as goConfigText, firingFolders, foldersFor } from './golangci.js';
 import { firesOnSample, sampledRules } from './squawk.js';
 
 const docs = fileURLToPath(new URL('../../../docs/', import.meta.url));
@@ -47,7 +46,8 @@ function postgresResolver(): StackResolver {
     return on;
   };
   return {
-    isOn: (tool, rule, rigor) => tool === 'squawk' && squawkOn(rule, rigor),
+    // squawk has no layers.
+    isOn: (tool, rule, at) => tool === 'squawk' && at !== 'gaming' && squawkOn(rule, at),
     strict: sampledRules()
       .filter((rule) => squawkOn(rule, 'strict'))
       .map((rule) => toolRuleId('squawk', rule)),
@@ -57,22 +57,25 @@ function postgresResolver(): StackResolver {
 /**
  * Go works like Postgres: a rule is on at a rigor when its bad sample fires
  * under that rigor's config. Rule names are sample folders, like `gosec-G115`.
+ * A gaming rule fires with the layer at baseline and not at strict without it.
  * What strict runs comes from the config, so a linter with no sample still
  * needs a row.
  */
 function goResolver(): StackResolver {
-  const firing = new Map<Rigor, Set<string>>();
-  const firingAt = (rigor: Rigor): Set<string> => {
-    const known = firing.get(rigor) ?? firingFolders(rigor);
-    firing.set(rigor, known);
+  const firing = new Map<string, Set<string>>();
+  const firingAt = (rigor: Rigor, layers: readonly Layer[] = []): Set<string> => {
+    const key = [rigor, ...layers].join('+');
+    const known = firing.get(key) ?? firingFolders(rigor, layers);
+    firing.set(key, known);
     return known;
   };
-  const strict = goConfigFor('strict');
+  const isOn = (rule: string, at: Rigor | Layer): boolean =>
+    at === 'gaming'
+      ? firingAt('baseline', ['gaming']).has(rule) && !firingAt('strict').has(rule)
+      : firingAt(at).has(rule);
   return {
-    isOn: (tool, rule, rigor) => tool === 'golangci-lint' && firingAt(rigor).has(rule),
-    strict: requiredFolders(enabledLinters(strict), readFileSync(strict, 'utf8'), readFileSync(RULES_FILE, 'utf8')).map((folder) =>
-      toolRuleId('golangci-lint', folder),
-    ),
+    isOn: (tool, rule, at) => tool === 'golangci-lint' && isOn(rule, at),
+    strict: foldersFor(goConfigText('strict', ['gaming'])).map((folder) => toolRuleId('golangci-lint', folder)),
   };
 }
 
