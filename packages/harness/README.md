@@ -48,8 +48,14 @@ revive and govet's extra analyzers get a folder per rule instead, like
 when the folder names one, under strict, and under baseline exactly when it isn't
 in the script's strict-only list. A good sample has to leave both silent.
 
-Each sample is copied into its own package in a scratch module, so a bad and a
-good sample can't see each other. It also fails when strict turns on a linter
+gocritic runs only ruleguard, so its folders are `ruleguard-<rule>`, one per
+function in `configs/go/rules.go`. Each rule's message has to start with its
+name, or its sample can't tell it from the others.
+
+Each sample is copied into its own package in a scratch module, laid out the
+way the installer leaves a repo, so a bad and a good sample can't see each
+other. The lint cache is kept per version of `rules.go`, since golangci-lint's
+own cache doesn't notice it changing. It also fails when strict turns on a linter
 or rule with no folder, or a folder names something strict doesn't run.
 
 golangci-lint is pinned in `configs/go/golangci-lint.mod` and built by

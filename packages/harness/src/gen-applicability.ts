@@ -16,7 +16,7 @@ import plugin from 'eslint-plugin-mission-adjacent';
 import { problems, render, toolRuleId } from './applicability.js';
 import type { ResolvedRules, Rigor, StackResolver, Table } from './applicability.js';
 import { requiredFolders } from './go-config.js';
-import { configFor as goConfigFor, enabledLinters, firingFolders } from './golangci.js';
+import { RULES_FILE, configFor as goConfigFor, enabledLinters, firingFolders } from './golangci.js';
 import { firesOnSample, sampledRules } from './squawk.js';
 
 const docs = fileURLToPath(new URL('../../../docs/', import.meta.url));
@@ -70,7 +70,7 @@ function goResolver(): StackResolver {
   const strict = goConfigFor('strict');
   return {
     isOn: (tool, rule, rigor) => tool === 'golangci-lint' && firingAt(rigor).has(rule),
-    strict: requiredFolders(enabledLinters(strict), readFileSync(strict, 'utf8')).map((folder) =>
+    strict: requiredFolders(enabledLinters(strict), readFileSync(strict, 'utf8'), readFileSync(RULES_FILE, 'utf8')).map((folder) =>
       toolRuleId('golangci-lint', folder),
     ),
   };

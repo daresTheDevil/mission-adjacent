@@ -44,11 +44,16 @@
       },
       "go": {
         "applies": "partial",
-        "why": "No setjmp. goto exists, and nothing here flags it yet. A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. Only recursion with no way out is caught. `Fact(n-1)` and mutual recursion pass.",
+        "why": "No setjmp. goto exists, and a ruleguard rule bans it. A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. Only recursion with no way out is caught. `Fact(n-1)` and mutual recursion pass.",
         "enforcedBy": [
           {
             "tool": "golangci-lint",
             "rule": "revive-unconditional-recursion",
+            "in": "baseline"
+          },
+          {
+            "tool": "golangci-lint",
+            "rule": "ruleguard-noGoto",
             "in": "baseline"
           }
         ],
@@ -813,8 +818,14 @@
       },
       "go": {
         "applies": "yes",
-        "why": "goto exists. The spec only stops it jumping into a block or over a declaration. Nothing here flags it yet.",
-        "enforcedBy": [],
+        "why": "goto exists. The spec only stops it jumping into a block or over a declaration. The exception isn't needed: a labeled break leaves nested loops. So every goto is flagged.",
+        "enforcedBy": [
+          {
+            "tool": "golangci-lint",
+            "rule": "ruleguard-noGoto",
+            "in": "baseline"
+          }
+        ],
         "proxy": false
       }
     },

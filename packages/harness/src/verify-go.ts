@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 
 import { requiredFolders } from './go-config.js';
-import { SAMPLES_DIR, configFor, enabledLinters, hits, lintSamples, targetOf } from './golangci.js';
+import { RULES_FILE, SAMPLES_DIR, configFor, enabledLinters, hits, lintSamples, targetOf } from './golangci.js';
 import type { Issue } from './golangci.js';
 import { readSamples } from './samples.js';
 import type { Sample } from './samples.js';
@@ -40,7 +40,7 @@ function check(sample: Sample, baseline: readonly Issue[], strict: readonly Issu
 
 function coverageErrors(folders: ReadonlySet<string>): string[] {
   const strict = configFor('strict');
-  const required = new Set(requiredFolders(enabledLinters(strict), readFileSync(strict, 'utf8')));
+  const required = new Set(requiredFolders(enabledLinters(strict), readFileSync(strict, 'utf8'), readFileSync(RULES_FILE, 'utf8')));
   const missing = [...required].filter((folder) => !folders.has(folder));
   const extra = [...folders].filter((folder) => !required.has(folder));
   return [

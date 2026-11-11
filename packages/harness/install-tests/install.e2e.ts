@@ -274,6 +274,12 @@ const GOLANGCI_LINT = 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint';
 
 const goEnv = (): NodeJS.ProcessEnv => ({ ...process.env, GOFLAGS: '', GOPROXY: 'off', GOTOOLCHAIN: 'local' });
 
+// The ruleguard rules import this, so the installer adds it to the repo's go.mod.
+const DSL = 'github.com/quasilyte/go-ruleguard/dsl';
+const DSL_VERSION = /^\s+github\.com\/quasilyte\/go-ruleguard\/dsl (v\S+)/m.exec(
+  readFileSync(join(ROOT, 'configs/go/golangci-lint.mod'), 'utf8'),
+)?.[1];
+
 describe('a Go module', () => {
   // Any vendor/ folder turns on Go's vendoring, and with a dependency every build fails.
   it('installs next to a dependency and go build still passes', () => {
@@ -295,7 +301,10 @@ describe('a Go module', () => {
     expect(read(dir, '.golangci.yml')).not.toContain('- mnd');
     expect(read(dir, 'golangci-lint.mod')).toBe(read(release, 'golangci-lint.mod'));
     expect(read(dir, 'golangci-lint.sum')).toBe(read(release, 'golangci-lint.sum'));
-    expect(git(dir, 'status', '--porcelain', 'go.mod')).toBe('');
+    expect(read(dir, 'mission-adjacent/rules.go')).toBe(`// mission-adjacent ${TAG} baseline\n${read(release, 'rules.go')}`);
+    expect(read(dir, 'go.mod')).toContain(`${DSL} ${DSL_VERSION}\n`);
+    expect(read(dir, 'go.sum')).toContain(`${DSL} ${DSL_VERSION} h1:`);
+    expect(read(dir, 'go.sum')).toContain(`${DSL} ${DSL_VERSION}/go.mod h1:`);
     const command = `go run -mod=readonly -modfile=golangci-lint.mod ${GOLANGCI_LINT}`;
     expect(run.out).toContain(`${command} run ./...`);
 
@@ -316,6 +325,68 @@ describe('a Go module', () => {
     const lint = sh(dir, 'go', ['run', '-mod=readonly', '-modfile=golangci-lint.mod', GOLANGCI_LINT, 'run', './...'], goEnv());
     expect(lint.status, lint.out).toBe(0);
     expect(read(dir, 'vendor/modules.txt')).toContain('example.com/dep');
+    // The new requirement has to be vendored too, or every build fails.
+    expect(read(dir, 'vendor/modules.txt')).toContain(`# ${DSL} ${DSL_VERSION}\n## explicit`);
+    const build = sh(dir, 'go', ['build', './...'], goEnv());
+    expect(build.status, build.out).toBe(0);
+  });
+
+  // go mod tidy skips dot folders. With the rules in one it drops the
+  // requirement, and the next lint can't load them.
+  it('keeps the rules through go mod tidy, and they flag a goto', () => {
+    const dir = scratch({ files: GO_MODULE });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+    writeFileSync(join(dir, 'jump.go'), GOTO);
+    const tidy = sh(dir, 'go', ['mod', 'tidy'], goEnv());
+    expect(tidy.status, tidy.out).toBe(0);
+    expect(read(dir, 'go.mod')).toContain(`${DSL} ${DSL_VERSION}`);
+    const build = sh(dir, 'go', ['build', './...'], goEnv());
+    expect(build.status, build.out).toBe(0);
+    const lint = golangciLint(dir);
+    expect(lint.status, lint.out).toBe(1);
+    expect(lint.out).toContain('jump.go:7:3: ruleguard: noGoto:');
+  });
+
+  // golangci-lint's cache doesn't see the rules file. Without the clean, the
+  // second lint reports the old message from the cache.
+  it('clears the lint cache when a rerun changes the rules', () => {
+    const old = mkdtempSync(join(tmpdir(), 'ma-release-old-'));
+    cpSync(release, old, { recursive: true });
+    writeFileSync(join(old, 'rules.go'), read(old, 'rules.go').replace('`noGoto: ', '`noGoto: OLD '));
+    const env = { ...goEnv(), GOLANGCI_LINT_CACHE: mkdtempSync(join(tmpdir(), 'ma-golangci-cache-')) };
+    const lint = (dir: string): Run =>
+      sh(dir, 'go', ['run', '-mod=readonly', '-modfile=golangci-lint.mod', GOLANGCI_LINT, 'run', './...'], env);
+
+    const dir = scratch({ files: GO_MODULE });
+    expect(install(dir, ['--rigor', 'baseline', '--from', old], env).status).toBe(0);
+    writeFileSync(join(dir, 'jump.go'), GOTO);
+    commitAll(dir, 'install');
+    expect(lint(dir).out).toContain('noGoto: OLD');
+
+    const rerun = install(dir, fromRelease(), env);
+    expect(rerun.status, rerun.out).toBe(0);
+    const after = lint(dir);
+    expect(after.out).toContain('noGoto: use a loop');
+    expect(after.out).not.toContain('OLD');
+  });
+
+  // failOn: all. Without it gocritic logs the error and runs no rules. A warm
+  // cache hides this too, so the run gets an empty one.
+  it('fails the lint on a broken rules file instead of skipping it', () => {
+    const dir = scratch({ files: GO_MODULE });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
+    commitAll(dir, 'install');
+    const rules = join(dir, 'mission-adjacent/rules.go');
+    writeFileSync(rules, read(dir, 'mission-adjacent/rules.go').replace('.Report(`', '.Report(1, `'));
+    const cache = mkdtempSync(join(tmpdir(), 'ma-golangci-cache-'));
+    const lint = sh(dir, 'go', ['run', '-mod=readonly', '-modfile=golangci-lint.mod', GOLANGCI_LINT, 'run', './...'], {
+      ...goEnv(),
+      GOLANGCI_LINT_CACHE: cache,
+    });
+    expect(lint.status, lint.out).not.toBe(0);
+    expect(lint.out).toContain('ruleguard init error');
+    expect(lint.out).toContain('exit status 3');
   });
 
   it('installs strict', () => {
@@ -337,6 +408,9 @@ describe('a Go module', () => {
     expect(read(dir, '.golangci.yml')).toContain(`new-from-rev: ${pin}`);
   });
 });
+
+/** A goto on line 7, column 3. */
+const GOTO = 'package main\n\nfunc init() {\n\ti := 0\nagain:\n\tif i++; i < 3 {\n\t\tgoto again\n\t}\n}\n';
 
 /** One unchecked error, which errcheck reports at baseline. */
 const UNCHECKED = (path: string): string => `package main\n\nimport "os"\n\nfunc init() { os.Remove("${path}") }\n`;

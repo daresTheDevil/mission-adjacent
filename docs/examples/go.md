@@ -2,7 +2,7 @@
 
 <!-- Generated from samples/go/. Edit a sample, then run `pnpm --filter harness examples`. -->
 
-What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, and `govet` alone is govet's default analyzers. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet under both. The message is golangci-lint's own.
+What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, `govet` alone is govet's default analyzers, and `ruleguard-noGoto` is the `noGoto` rule in `configs/go/rules.go`. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet under both. The message is golangci-lint's own.
 
 - [bodyclose](#bodyclose)
 - [errcheck](#errcheck)
@@ -27,6 +27,7 @@ What each check in the Go configs flags. A folder named `gosec-G115` is gosec ru
 - [revive-modifies-parameter](#revive-modifies-parameter)
 - [revive-unconditional-recursion](#revive-unconditional-recursion)
 - [rowserrcheck](#rowserrcheck)
+- [ruleguard-noGoto](#ruleguard-nogoto)
 - [sqlclosecheck](#sqlclosecheck)
 - [staticcheck](#staticcheck)
 - [unused](#unused)
@@ -1377,6 +1378,61 @@ golangci-lint says:
 
 ```text
 bad.go:11: rows.Err must be checked (rowserrcheck)
+```
+
+## ruleguard-noGoto
+
+Baseline. Cited by P10-1 and JSF AV 189 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+// Find jumps back to the top by hand.
+func Find(xs []int, want int) int {
+	i := 0
+top:
+	if i < len(xs) {
+		if xs[i] == want {
+			return i
+		}
+		i++
+		goto top
+	}
+	return -1
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+// Find loops, and the bound is the slice.
+func Find(xs []int, want int) int {
+	for i, x := range xs {
+		if x == want {
+			return i
+		}
+	}
+	return -1
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:12: ruleguard: noGoto: use a loop, a labeled break or a return (JSF AV
+  189) (gocritic)
 ```
 
 ## sqlclosecheck

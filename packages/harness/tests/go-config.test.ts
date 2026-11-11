@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { gosecRules, govetExtras, requiredFolders, reviveRules } from '../src/go-config.js';
+import { gosecRules, govetExtras, requiredFolders, reviveRules, ruleguardRules } from '../src/go-config.js';
 import { hits, targetOf } from '../src/golangci.js';
 
 const strict = readFileSync(new URL('../../../configs/go/strict.golangci.yml', import.meta.url), 'utf8');
 const baseline = readFileSync(new URL('../../../configs/go/baseline.golangci.yml', import.meta.url), 'utf8');
+const rules = readFileSync(new URL('../../../configs/go/rules.go', import.meta.url), 'utf8');
 
 describe('the shipped configs', () => {
   it('list the gosec rules, with G103 only in strict', () => {
@@ -16,6 +17,11 @@ describe('the shipped configs', () => {
 
   it('list the revive rules', () => {
     expect(reviveRules(strict)).toEqual(['argument-limit', 'unconditional-recursion', 'modifies-parameter']);
+  });
+
+  it('limit gocritic to ruleguard in both', () => {
+    expect(requiredFolders(['gocritic'], baseline, rules)).toEqual(['ruleguard-noGoto']);
+    expect(requiredFolders(['gocritic'], strict, rules)).toEqual(['ruleguard-noGoto']);
   });
 
   it('add shadow to govet only in strict', () => {
@@ -43,7 +49,7 @@ describe('requiredFolders', () => {
   ].join('\n');
 
   it('splits gosec and revive by rule and gives govet one more per analyzer', () => {
-    expect(requiredFolders(['errcheck', 'gosec', 'govet', 'revive'], yaml)).toEqual([
+    expect(requiredFolders(['errcheck', 'gosec', 'govet', 'revive'], yaml, '')).toEqual([
       'errcheck',
       'gosec-G115',
       'govet',
@@ -53,7 +59,44 @@ describe('requiredFolders', () => {
   });
 
   it('refuses gosec with no includes, which would run every rule', () => {
-    expect(() => requiredFolders(['gosec'], 'linters:\n  enable:\n    - gosec\n')).toThrow(/gosec includes: none found/);
+    expect(() => requiredFolders(['gosec'], 'linters:\n  enable:\n    - gosec\n', '')).toThrow(
+      /gosec includes: none found/,
+    );
+  });
+
+  const gocritic = (checks: string): string =>
+    `    gocritic:\n      enabled-checks:\n${checks}      disable-all: true\n`;
+  const rulesFile = [
+    '//go:build ruleguard',
+    '',
+    'package gorules',
+    '',
+    'func noGoto(m dsl.Matcher) {',
+    '}',
+    '',
+    'func noPanic(m dsl.Matcher) {',
+    '}',
+    '',
+  ].join('\n');
+
+  it('gives gocritic one folder per ruleguard rule', () => {
+    expect(requiredFolders(['gocritic'], gocritic('        - ruleguard\n'), rulesFile)).toEqual([
+      'ruleguard-noGoto',
+      'ruleguard-noPanic',
+    ]);
+  });
+
+  it('refuses gocritic checks other than ruleguard, which have no samples', () => {
+    expect(() =>
+      requiredFolders(['gocritic'], gocritic('        - ruleguard\n        - appendAssign\n'), rulesFile),
+    ).toThrow(/gocritic enabled-checks: only ruleguard/);
+    expect(() => requiredFolders(['gocritic'], 'linters:\n  enable:\n    - gocritic\n', rulesFile)).toThrow(
+      /gocritic enabled-checks: only ruleguard/,
+    );
+  });
+
+  it('refuses a rules file with no rules', () => {
+    expect(() => ruleguardRules('package gorules\n')).toThrow(/ruleguard rules: none found/);
   });
 
   it('refuses an include that is not a gosec rule ID', () => {
@@ -66,6 +109,13 @@ describe('a sample folder', () => {
   it('names a linter, or a linter and its rule', () => {
     expect(targetOf('errcheck')).toEqual({ linter: 'errcheck', rule: undefined });
     expect(targetOf('revive-argument-limit')).toEqual({ linter: 'revive', rule: 'argument-limit' });
+  });
+
+  it('maps a ruleguard rule to gocritic, which reports it as ruleguard', () => {
+    const target = targetOf('ruleguard-noGoto');
+    expect(target).toEqual({ linter: 'gocritic', rule: 'ruleguard: noGoto' });
+    expect(hits(target, { linter: 'gocritic', text: 'ruleguard: noGoto: use a loop (JSF AV 189)' })).toBe(true);
+    expect(hits(target, { linter: 'gocritic', text: 'ruleguard: noPanic: no' })).toBe(false);
   });
 
   it('matches a rule by the prefix golangci-lint puts on the text', () => {

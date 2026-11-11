@@ -50,7 +50,7 @@ function goPage(table: Table): Page {
     title: 'Go examples',
     source: 'samples/go/',
     intro:
-      'What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, and `govet` alone is govet\'s default analyzers. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet under both. The message is golangci-lint\'s own.',
+      'What each check in the Go configs flags. A folder named `gosec-G115` is gosec rule G115, `govet` alone is govet\'s default analyzers, and `ruleguard-noGoto` is the `noGoto` rule in `configs/go/rules.go`. CI runs golangci-lint on every sample here: each bad one has to fire under the rigor it says, and each good one has to stay quiet under both. The message is golangci-lint\'s own.',
     tool: 'golangci-lint',
     lang: 'go',
     ext: '.go',

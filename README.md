@@ -66,7 +66,7 @@ Every stack ships two configs, and each repo picks one
 |---|---|---|
 | TypeScript | `default`: the plugin, `strict-type-checked` and a short list of core rules | `default` plus `loud` |
 | Postgres | squawk's defaults, 51 rules | adds `ban-add-enum-value` and `ban-alter-row-level-security` |
-| Go | golangci-lint v2.15.0, 17 linters, limits matching TypeScript's | adds `mnd`, `forcetypeassert`, `errorlint`, govet `shadow` and gosec G103 |
+| Go | golangci-lint v2.15.0, 18 linters and a goto ban, limits matching TypeScript's | adds `mnd`, `forcetypeassert`, `errorlint`, govet `shadow` and gosec G103 |
 | Python | not built | not built |
 
 Baseline is meant to stay quiet on new code. Strict is for code other people
@@ -76,8 +76,9 @@ depend on. Either way, what's already there gets frozen, not fixed.
 
 `scripts/install.sh` copies one tagged release into a repo: the packed plugin and
 config, a generated `mission-adjacent.eslint.mjs`, `.squawk.toml`, and a stamp
-with the tag and rigor. In a Go module it also writes `.golangci.yml` and pins
-golangci-lint. Nothing comes from npm. Download it outside the repo, since it refuses to run on a dirty tree.
+with the tag and rigor. In a Go module it also writes `.golangci.yml` and a
+ruleguard rules file, pins golangci-lint, and adds the rules' one dependency to
+`go.mod`. Nothing comes from npm. Download it outside the repo, since it refuses to run on a dirty tree.
 
 ```sh
 dir=$(mktemp -d)
@@ -360,8 +361,8 @@ Not on npm. The installer copies the tarballs in instead.
 The rest of the repo:
 
 - `configs/postgres/`: the two squawk configs.
-- `configs/go/`: the two golangci-lint configs, and `golangci-lint.mod` pinning
-  golangci-lint for `go run -modfile`.
+- `configs/go/`: the two golangci-lint configs, `golangci-lint.mod` pinning
+  golangci-lint for `go run -modfile`, and `rules.go`, the ruleguard rules.
 - `samples/<stack>/<rule>/`: a `bad` file each rule has to catch, and sometimes a
   `good` one it has to leave alone. `typescript/`, `postgres/` and `go/` so far,
   plus `typescript-gaming/` for the layer. Go samples are named `<linter>` or

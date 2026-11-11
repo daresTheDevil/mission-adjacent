@@ -24,6 +24,11 @@ GOLANGCI_FILE=.golangci.yml
 GOLANGCI_MOD=golangci-lint.mod
 GOLANGCI_SUM=golangci-lint.sum
 GO_FREEZE_CHECK=check-go-freeze.sh
+# The ruleguard rules. A plain folder, since go mod tidy skips dot folders and
+# would drop the requirement below.
+GO_RULES=rules.go
+# The rules import this, so it has to resolve in the repo's own module.
+GO_RULES_DSL=github.com/quasilyte/go-ruleguard/dsl
 # go run, not go tool: go tool ignores -mod, so it refuses any repo with a
 # vendor/ folder. readonly fails on a sum file that doesn't match.
 GOLANGCI_RUN="go run -mod=readonly -modfile=$GOLANGCI_MOD github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
@@ -246,7 +251,7 @@ for file in "$plugin" "$config" install-edit.mjs "$rigor.squawk.toml"; do
   [ -f "$release/$file" ] || die "release $tag has no $file"
 done
 if $golang; then
-  for file in "$rigor.golangci.yml" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$GO_FREEZE_CHECK"; do
+  for file in "$rigor.golangci.yml" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$GO_FREEZE_CHECK" "$GO_RULES"; do
     [ -f "$release/$file" ] || die "release $tag has no $file"
   done
   [ "$(grep -c '^issues:$' "$release/$rigor.golangci.yml")" -eq 1 ] ||
@@ -285,7 +290,7 @@ check_not_ignored() {
 check_not_ignored "$STAMP_FILE"
 check_not_ignored .squawk.toml
 if $golang; then
-  for path in "$GOLANGCI_FILE" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$DIR/$GO_FREEZE_CHECK"; do
+  for path in "$GOLANGCI_FILE" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$DIR/$GO_FREEZE_CHECK" "$DIR/$GO_RULES" go.sum; do
     check_not_ignored "$path"
   done
 fi
@@ -406,6 +411,30 @@ freeze() {
   pnpm exec eslint . || die "eslint . still fails after freezing"
 }
 
+# The version golangci-lint itself was built with, and the go.sum lines that
+# release shipped for it. A repo that already requires the dsl keeps its own.
+require_rules_dsl() {
+  local version requires sums line
+  # Not piped into grep -q: with pipefail, grep stopping early fails the pipe.
+  requires=$(go mod edit -json) || die "go mod edit couldn't read go.mod"
+  case $requires in
+    *"\"Path\": \"$GO_RULES_DSL\""*) return 0 ;;
+  esac
+  version=$(awk -v module="$GO_RULES_DSL" '$1 == module { print $2 }' "$GOLANGCI_MOD")
+  [ -n "$version" ] || die "release $tag's $GOLANGCI_MOD doesn't require $GO_RULES_DSL"
+  go mod edit -require="$GO_RULES_DSL@$version"
+  sums=$(grep -e "^$GO_RULES_DSL $version " -e "^$GO_RULES_DSL $version/go.mod " "$GOLANGCI_SUM") ||
+    die "release $tag's $GOLANGCI_SUM has no lines for $GO_RULES_DSL $version"
+  touch go.sum
+  while IFS= read -r line; do
+    grep -qxF -- "$line" go.sum || printf '%s\n' "$line" >>go.sum
+  done <<<"$sums"
+  # A vendored repo checks every requirement against vendor/modules.txt.
+  if [ -f vendor/modules.txt ]; then
+    go mod vendor || die "go mod vendor failed after adding $GO_RULES_DSL"
+  fi
+}
+
 # The lint's own module file keeps golangci-lint's dependencies out of the
 # repo's go.mod. Building it once here fails the install, not the repo's CI.
 if $golang; then
@@ -422,12 +451,30 @@ if $golang; then
   } >"$GOLANGCI_FILE"
   cp "$release/$GOLANGCI_MOD" "$release/$GOLANGCI_SUM" .
   cp "$release/$GO_FREEZE_CHECK" "$DIR/"
+  # A line comment above //go:build is allowed, so this one gets the stamp too.
+  {
+    printf '// %s\n' "$stamp"
+    cat "$release/$GO_RULES"
+  } >"$work/$GO_RULES"
+  rules_changed=false
+  if [ -f "$DIR/$GO_RULES" ] && ! cmp -s "$work/$GO_RULES" "$DIR/$GO_RULES"; then
+    rules_changed=true
+  fi
+  cp "$work/$GO_RULES" "$DIR/"
+  require_rules_dsl
   echo "Building golangci-lint."
   # shellcheck disable=SC2086 # GOLANGCI_RUN is a command line, split on purpose.
   $GOLANGCI_RUN version >"$work/golangci-version.log" 2>&1 || {
     cat "$work/golangci-version.log" >&2
     die "go run couldn't build golangci-lint. The output is above"
   }
+  # golangci-lint's cache doesn't see the rules file, and would report the
+  # old rules on any package it has seen since. Other machines clear theirs by
+  # hand, as docs/adopting.md says.
+  if $rules_changed; then
+    # shellcheck disable=SC2086 # GOLANGCI_RUN is a command line, split on purpose.
+    $GOLANGCI_RUN cache clean || die "golangci-lint cache clean failed"
+  fi
 fi
 
 if $typescript; then

@@ -32,6 +32,8 @@ What it writes:
 | `.golangci.yml` | The Go config for your rigor, if there's a `go.mod`. |
 | `golangci-lint.mod`, `golangci-lint.sum` | golangci-lint pinned, in a module file of its own so its dependencies stay out of your `go.mod`. |
 | `mission-adjacent/check-go-freeze.sh` | Fails CI when the Go freeze commit moves. Go repos only. |
+| `mission-adjacent/rules.go` | ruleguard rules, which gocritic runs. Go repos only. |
+| `go.mod`, `go.sum` | A requirement on `github.com/quasilyte/go-ruleguard/dsl`, which `rules.go` imports. A repo that vendors also gets `go mod vendor`. |
 
 Every copied text file starts with the stamp. Don't edit them. A rerun replaces them.
 
@@ -123,7 +125,7 @@ That file is silent under strict. Every exception shows in the migration it's in
 
 ## Go
 
-With a `go.mod` at the root, the installer writes the three Go files above and builds golangci-lint once, so a bad pin fails the install instead of your CI. Lint from the repo root:
+With a `go.mod` at the root, the installer writes the Go files above and builds golangci-lint once, so a bad pin fails the install instead of your CI. Lint from the repo root:
 
 ```sh
 go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
@@ -133,7 +135,16 @@ The first run downloads and compiles golangci-lint through your module proxy, ab
 
 The installer owns `.golangci.yml`. golangci-lint has no include, so there's nowhere to put your own settings that a rerun won't replace. It refuses to install over a config it didn't write, including `.golangci.yaml`, `.toml` or `.json`, since golangci-lint reads only one.
 
-In CI, put `.golangci.yml` in the lint cache key. It changes on every rerun of the installer. golangci-lint's cache misses changes to files a linter reads by itself, like a ruleguard rules file ([golangci-lint#1999](https://github.com/golangci/golangci-lint/issues/1999)), and the stamp at the top of `.golangci.yml` is what tells you one changed.
+`mission-adjacent/rules.go` holds the rules golangci-lint has no linter for, like the goto ban. gocritic runs them through ruleguard, and nothing else from gocritic is on. The build tag keeps the file out of your build. It sits in a plain folder because `go mod tidy` skips dot folders, and would drop the dsl requirement the rules need. A rules file that won't load fails the lint.
+
+golangci-lint's cache doesn't see the rules file ([golangci-lint#1999](https://github.com/golangci/golangci-lint/issues/1999)). A warm cache keeps reporting the old rules, and hides a rules file that no longer loads. So:
+
+- In CI, put `.golangci.yml` and `mission-adjacent/rules.go` in the lint cache key. Both change on every rerun of the installer.
+- A rerun that changes the rules clears the cache on the machine that ran it. Everyone else clears theirs once after pulling the change:
+
+```sh
+go run -mod=readonly -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint cache clean
+```
 
 Don't run `--fix` on the whole repo. govet and staticcheck fix the same `fmt.Printf(s)` two different ways, and the result compiles and prints a literal `%s`.
 

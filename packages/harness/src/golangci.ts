@@ -4,7 +4,8 @@
  * can't see each other's declarations.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +19,10 @@ const root = (path: string): string => fileURLToPath(new URL(`../../../${path}`,
 
 export const SAMPLES_DIR = root('samples/go');
 const MODFILE = root('configs/go/golangci-lint.mod');
+const SUMFILE = root('configs/go/golangci-lint.sum');
+export const RULES_FILE = root('configs/go/rules.go');
 const GOLANGCI_LINT = 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint';
+const DSL = 'github.com/quasilyte/go-ruleguard/dsl';
 
 export function configFor(rigor: Rigor): string {
   return root(`configs/go/${rigor}.golangci.yml`);
@@ -30,7 +34,12 @@ export interface Issue {
   readonly line: number;
 }
 
-/** A sample folder is `<linter>` or `<linter>-<rule>`, like `gosec-G115`. */
+/**
+ * A sample folder is `<linter>` or `<linter>-<rule>`, like `gosec-G115`. A
+ * ruleguard rule is `ruleguard-<rule>`. gocritic reports it, and the text
+ * starts `ruleguard: <rule>:` because each message in rules.go starts with
+ * its rule's name.
+ */
 export interface Target {
   readonly linter: string;
   readonly rule: string | undefined;
@@ -41,7 +50,12 @@ export function targetOf(folder: string): Target {
   if (dash === -1) {
     return { linter: folder, rule: undefined };
   }
-  return { linter: folder.slice(0, dash), rule: folder.slice(dash + 1) };
+  const linter = folder.slice(0, dash);
+  const rule = folder.slice(dash + 1);
+  if (linter === 'ruleguard') {
+    return { linter: 'gocritic', rule: `ruleguard: ${rule}` };
+  }
+  return { linter, rule };
 }
 
 /** golangci-lint puts a sub-rule first in the text: `G115: ...`, `shadow: ...`. */
@@ -52,28 +66,57 @@ export function hits(target: Target, issue: Pick<Issue, 'linter' | 'text'>): boo
   return target.rule === undefined || issue.text.startsWith(`${target.rule}:`);
 }
 
+// golangci-lint's cache doesn't see the rules file, so a changed one would
+// report the old rules. One cache per version of the file.
+function cacheDir(): string {
+  const hash = createHash('sha256').update(readFileSync(RULES_FILE)).digest('hex').slice(0, 16);
+  return join(tmpdir(), 'ma-golangci-cache', hash);
+}
+
 function golangci(cwd: string, args: string[]): string {
   // The same command the installer tells a repo to run.
   const run = spawnSync('go', ['run', '-mod=readonly', `-modfile=${MODFILE}`, GOLANGCI_LINT, ...args], {
     cwd,
     encoding: 'utf8',
+    env: { ...process.env, GOLANGCI_LINT_CACHE: cacheDir() },
   });
   if (run.error !== undefined) {
     throw run.error;
   }
+  if (run.status === 0) {
+    return run.stdout;
+  }
+  // go run exits 1 whatever golangci-lint exits with, and prints the real
+  // status. No status line means go run itself failed.
+  const status = /^exit status (\d+)$/m.exec(run.stderr)?.[1];
   // 1 means it found issues. Anything else means it didn't run.
-  if (run.status !== 0 && run.status !== 1) {
-    throw new Error(`golangci-lint ${args[0] ?? ''} exited ${String(run.status)}: ${run.stderr}`);
+  if (status !== '1') {
+    throw new Error(`golangci-lint ${args[0] ?? ''} exited ${status ?? 'before starting'}: ${run.stderr}`);
   }
   return run.stdout;
 }
 
+/** The dsl requirement and its go.sum lines, from the pinned golangci-lint's own module files. */
+function dslRequirement(): { require: string; sum: string } {
+  const version = new RegExp(`^\\s+${DSL.replaceAll('.', '\\.')} (v\\S+)`, 'm').exec(readFileSync(MODFILE, 'utf8'))?.[1];
+  if (version === undefined) {
+    throw new Error(`${MODFILE} doesn't require ${DSL}`);
+  }
+  const sum = readFileSync(SUMFILE, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith(`${DSL} ${version} `) || line.startsWith(`${DSL} ${version}/go.mod `));
+  if (sum.length !== 2) {
+    throw new Error(`${SUMFILE} doesn't have both lines for ${DSL} ${version}`);
+  }
+  return { require: `${DSL} ${version}`, sum: `${sum.join('\n')}\n` };
+}
+
 /** The linters a config turns on, as golangci-lint itself reads the file. */
 export function enabledLinters(config: string): string[] {
-  const dir = scratchModule([]);
+  const dir = scratchModule([], config);
   let out: string;
   try {
-    out = golangci(dir, ['linters', '--config', config, '--json']);
+    out = golangci(dir, ['linters', '--json']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -90,10 +133,16 @@ export function enabledLinters(config: string): string[] {
   });
 }
 
-function scratchModule(samples: readonly Sample[]): string {
+/** Laid out the way the installer leaves a repo: config at the top, rules under mission-adjacent/. */
+function scratchModule(samples: readonly Sample[], config: string): string {
   // Real path, since golangci-lint reports macOS's /var as /private/var.
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ma-go-samples-')));
-  writeFileSync(join(dir, 'go.mod'), 'module mission-adjacent/samples\n\ngo 1.26\n');
+  const dsl = dslRequirement();
+  writeFileSync(join(dir, 'go.mod'), `module mission-adjacent/samples\n\ngo 1.26\n\nrequire ${dsl.require}\n`);
+  writeFileSync(join(dir, 'go.sum'), dsl.sum);
+  copyFileSync(config, join(dir, '.golangci.yml'));
+  mkdirSync(join(dir, 'mission-adjacent'));
+  copyFileSync(RULES_FILE, join(dir, 'mission-adjacent', 'rules.go'));
   for (const sample of samples) {
     const pkg = join(dir, sample.rule, sample.kind);
     mkdirSync(pkg, { recursive: true });
@@ -104,10 +153,10 @@ function scratchModule(samples: readonly Sample[]): string {
 
 /** Issues per sample path, `<rule>/<kind>.go`, under one config. */
 export function lintSamples(samples: readonly Sample[], config: string): Map<string, Issue[]> {
-  const dir = scratchModule(samples);
+  const dir = scratchModule(samples, config);
   try {
     const report = join(dir, 'report.json');
-    golangci(dir, ['run', '--config', config, '--path-mode=abs', `--output.json.path=${report}`, './...']);
+    golangci(dir, ['run', '--path-mode=abs', `--output.json.path=${report}`, './...']);
     return issuesByPath(dir, readFileSync(report, 'utf8'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
