@@ -6,7 +6,10 @@ I don't ban it. Recursion with a base case is ordinary TypeScript. This flags a 
 
 ## TypeScript
 
-### Fails
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```ts
 function walk(node: TreeNode): void {
@@ -16,7 +19,8 @@ function walk(node: TreeNode): void {
 const factorial = (n: number): number => n * factorial(n - 1);
 ```
 
-### Passes
+</td>
+<td>
 
 ```ts
 function walk(node: TreeNode | null): void {
@@ -24,6 +28,10 @@ function walk(node: TreeNode | null): void {
   walk(node.next);
 }
 ```
+
+</td>
+</tr>
+</table>
 
 ## What it can't do
 

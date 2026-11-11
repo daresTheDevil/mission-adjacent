@@ -116,11 +116,11 @@ none. Needs Go and squawk, same as `verify:go` and `verify:postgres`.
 pnpm --filter harness check:rule-docs
 ```
 
-Lints every ts block under `### Fails` and `### Passes` in the plugin's rule
+Lints every ts block in the Fails and Passes columns of the plugin's rule
 pages, with the shipped config plus gaming and type information. Fails blocks
 have to fire the page's rule, Passes blocks can't. A page can put declarations
 its snippets need in a `<!-- check-setup ... -->` comment, which readers don't
-see. Pages with no Fails or Passes heading, like the two complexity rules, are
+see. Pages with no Fails and Passes table, like the two complexity rules, are
 skipped.
 
 ## `check:suppressions`

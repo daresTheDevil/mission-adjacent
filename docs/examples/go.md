@@ -35,7 +35,10 @@ What each check in the Go configs flags. A folder named `gosec-G115` is gosec ru
 
 Baseline. Not from a standard. Mine: what gets opened gets closed. An HTTP body left open leaks the connection. AUTOSAR A18-5-2 is the nearest rule, and it's about new and delete.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -52,13 +55,8 @@ func Status(url string) (int, error) {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:7: response body must be closed (bodyclose)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -80,11 +78,24 @@ func Status(url string) (code int, err error) {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: response body must be closed (bodyclose)
+```
+
 ## errcheck
 
 Baseline. Cited by P10-7, JSF AV 115, AUTOSAR A0-1-2 and NUREG/CR-6463 4.2.2.1 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -97,13 +108,8 @@ func Cleanup(path string) {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:7: Error return value of `os.Remove` is not checked (errcheck)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -116,11 +122,24 @@ func Cleanup(path string) error {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: Error return value of `os.Remove` is not checked (errcheck)
+```
+
 ## errorlint
 
 Strict only. Not from a standard. Mine. `err == ErrX` misses a wrapped ErrX, so the check passes and the error goes unhandled.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -138,13 +157,8 @@ func IsEOF(err error) bool {
 var _ = errors.New
 ```
 
-golangci-lint says:
-
-```text
-bad.go:10: comparing with == will fail on wrapped errors. Use errors.Is to check for a specific error (errorlint)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -160,11 +174,25 @@ func IsEOF(err error) bool {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:10: comparing with == will fail on wrapped errors. Use errors.Is to check
+  for a specific error (errorlint)
+```
+
 ## exhaustive
 
 Baseline. Cited by JSF AV 194 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -191,13 +219,8 @@ func Name(c Color) string {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:15: missing cases in expression switch: Blue (exhaustive)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -226,11 +249,24 @@ func Name(c Color) string {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:15: missing cases in expression switch: Blue (exhaustive)
+```
+
 ## forcetypeassert
 
 Strict only. Not from a standard. Mine. `x.(T)` without the ok panics on the wrong type. Same idea as TypeScript's no-unsafe-type-assertion in loud.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -241,13 +277,8 @@ func AsInt(v any) int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:5: type assertion must be checked (forcetypeassert)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -259,11 +290,24 @@ func AsInt(v any) (int, bool) {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:5: type assertion must be checked (forcetypeassert)
+```
+
 ## funlen
 
 Baseline. Cited by P10-4 and JSF AV 1 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -335,13 +379,8 @@ func Long() int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:4: Function 'Long' is too long (62 > 60) (funlen)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -403,11 +442,24 @@ func Short() int {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:4: Function 'Long' is too long (62 > 60) (funlen)
+```
+
 ## gochecknoglobals
 
 Baseline. Cited by P10-6 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -421,13 +473,8 @@ func Next() int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:3: counter is a global variable (gochecknoglobals)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -444,11 +491,24 @@ func (c *Counter) Next() int {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:3: counter is a global variable (gochecknoglobals)
+```
+
 ## gocognit
 
 Baseline. Not from a standard. Cognitive Complexity at 15, Sonar's number, same as TypeScript's cognitive-complexity. No safety standard defines it.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -472,13 +532,8 @@ func AllOf(c0, c1, c2, c3, c4, c5 bool) bool {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:4: cognitive complexity 21 of func `AllOf` is high (> 15) (gocognit)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -498,11 +553,24 @@ func AllOf(c0, c1, c2, c3 bool) bool {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:4: cognitive complexity 21 of func `AllOf` is high (> 15) (gocognit)
+```
+
 ## gocyclo
 
 Baseline. Cited by JSF AV 3 and NPR 7150.2D SWE-220 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -555,13 +623,8 @@ func Known(key string) bool {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:4: cyclomatic complexity 21 of func `Known` is high (> 20) (gocyclo)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -610,11 +673,24 @@ func Known(key string) bool {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:4: cyclomatic complexity 21 of func `Known` is high (> 20) (gocyclo)
+```
+
 ## gosec-G103
 
 Strict only. Cited by P10-9 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -627,13 +703,8 @@ func Bits(f float64) uint64 {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:7: G103: Use of unsafe calls should be audited (gosec)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -646,11 +717,24 @@ func Bits(f float64) uint64 {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: G103: Use of unsafe calls should be audited (gosec)
+```
+
 ## gosec-G109
 
 Baseline. Cited by JSF AV 15 and AUTOSAR A4-7-1 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -667,13 +751,8 @@ func Parse(s string) (int32, error) {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:11: G109: Potential Integer overflow made by strconv.Atoi result conversion to int16/32 (gosec)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -690,11 +769,25 @@ func Parse(s string) (int32, error) {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:11: G109: Potential Integer overflow made by strconv.Atoi result
+  conversion to int16/32 (gosec)
+```
+
 ## gosec-G115
 
 Baseline. Cited by JSF AV 15, JSF AV 180 and AUTOSAR A4-7-1 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -705,13 +798,8 @@ func Narrow(x int64) int32 {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:5: G115: integer overflow conversion int64 -> int32 (gosec)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -730,11 +818,24 @@ func Narrow(x int64) (int32, error) {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:5: G115: integer overflow conversion int64 -> int32 (gosec)
+```
+
 ## gosec-G602
 
 Baseline. Cited by JSF AV 15 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -746,13 +847,8 @@ func Past() int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:6: G602: slice index out of range (gosec)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -764,11 +860,24 @@ func Last() int {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:6: G602: slice index out of range (gosec)
+```
+
 ## govet
 
 Baseline. Cited by P10-10 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -781,13 +890,8 @@ func Report(name string) string {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:7: printf: fmt.Sprintf format %d has arg name of wrong type string (govet)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -800,11 +904,25 @@ func Report(count int) string {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: printf: fmt.Sprintf format %d has arg name of wrong type string
+  (govet)
+```
+
 ## govet-shadow
 
 Strict only. Cited by NUREG/CR-6463 2.4.3.2 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -825,13 +943,8 @@ func Size(path string) (int64, error) {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:9: shadow: declaration of "err" shadows declaration at line 7 (govet)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -852,11 +965,24 @@ func Size(path string) (int64, error) {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:9: shadow: declaration of "err" shadows declaration at line 7 (govet)
+```
+
 ## ineffassign
 
 Baseline. Cited by P10-10 and JSF AV 115 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -871,13 +997,8 @@ func BothExist(a, b string) error {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:7: ineffectual assignment to err (ineffassign)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -894,11 +1015,24 @@ func BothExist(a, b string) error {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: ineffectual assignment to err (ineffassign)
+```
+
 ## mnd
 
 Strict only. Cited by JSF AV 151 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -909,13 +1043,8 @@ func Hours(days int) int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:5: Magic number: 24, in <return> detected (mnd)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -928,11 +1057,24 @@ func Hours(days int) int {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:5: Magic number: 24, in <return> detected (mnd)
+```
+
 ## nilerr
 
 Baseline. Cited by P10-7 and JSF AV 115 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -949,13 +1091,8 @@ func Exists(path string) error {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:9: error is not nil (line 7) but it returns nil (nilerr)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -972,11 +1109,24 @@ func Exists(path string) error {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:9: error is not nil (line 7) but it returns nil (nilerr)
+```
+
 ## nolintlint
 
 Baseline. Not from a standard. Mine. A //nolint has to name the linter and say why, so a reviewer can tell what was waved through.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -989,13 +1139,8 @@ func Cleanup(path string) {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:7: directive `//nolint:errcheck` should provide explanation such as `//nolint:errcheck // this is why` (nolintlint)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -1008,11 +1153,25 @@ func Cleanup(path string) {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: directive `//nolint:errcheck` should provide explanation such as
+  `//nolint:errcheck // this is why` (nolintlint)
+```
+
 ## revive-argument-limit
 
 Baseline. Cited by JSF AV 110 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -1023,13 +1182,8 @@ func Sum8(a, b, c, d, e, f, g, h int) int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:4: argument-limit: maximum number of arguments per function exceeded; max 7 but got 8 (revive)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -1044,11 +1198,25 @@ func Sum(values []int) int {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:4: argument-limit: maximum number of arguments per function exceeded; max
+  7 but got 8 (revive)
+```
+
 ## revive-modifies-parameter
 
 Baseline. Cited by NUREG/CR-6463 2.4.3.2 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -1062,13 +1230,8 @@ func Clamp(n int) int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:6: modifies-parameter: parameter 'n' seems to be modified (revive)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -1083,11 +1246,24 @@ func Clamp(n int) int {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:6: modifies-parameter: parameter 'n' seems to be modified (revive)
+```
+
 ## revive-unconditional-recursion
 
 Baseline. Cited by P10-1, JSF AV 119 and AUTOSAR A7-5-2 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -1098,13 +1274,8 @@ func Forever(n int) int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:5: unconditional-recursion: unconditional recursive call (revive)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -1118,11 +1289,24 @@ func Countdown(n int) int {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:5: unconditional-recursion: unconditional recursive call (revive)
+```
+
 ## rowserrcheck
 
 Baseline. Not from a standard. Mine, same as bodyclose. `rows.Err()` is the only place an error mid-iteration shows up.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -1153,13 +1337,8 @@ func Names(ctx context.Context, db *sql.DB) (names []string, err error) {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:11: rows.Err must be checked (rowserrcheck)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -1190,11 +1369,24 @@ func Names(ctx context.Context, db *sql.DB) (names []string, err error) {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:11: rows.Err must be checked (rowserrcheck)
+```
+
 ## sqlclosecheck
 
 Baseline. Not from a standard. Mine, same as bodyclose. Rows and statements left open hold a database connection.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -1222,13 +1414,8 @@ func Names(ctx context.Context, db *sql.DB) ([]string, error) {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:10: Rows/Stmt/NamedStmt was not closed (sqlclosecheck)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -1259,11 +1446,24 @@ func Names(ctx context.Context, db *sql.DB) (names []string, err error) {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:10: Rows/Stmt/NamedStmt was not closed (sqlclosecheck)
+```
+
 ## staticcheck
 
 Baseline. Cited by P10-7, P10-10 and AUTOSAR A0-1-2 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -1277,13 +1477,8 @@ func Shout(s string) string {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:7: SA4017: ToUpper doesn't have side effects and its return value is ignored (staticcheck)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -1296,11 +1491,25 @@ func Shout(s string) string {
 }
 ```
 
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: SA4017: ToUpper doesn't have side effects and its return value is
+  ignored (staticcheck)
+```
+
 ## unused
 
 Baseline. Cited by P10-10 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```go
 package sample
@@ -1315,13 +1524,8 @@ func Answer() int {
 }
 ```
 
-golangci-lint says:
-
-```text
-bad.go:3: func helper is unused (unused)
-```
-
-Passes:
+</td>
+<td>
 
 ```go
 package sample
@@ -1334,4 +1538,14 @@ func helper() int {
 func Answer() int {
 	return helper() + 1
 }
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:3: func helper is unused (unused)
 ```

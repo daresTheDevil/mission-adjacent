@@ -8,7 +8,10 @@ Needs type information.
 
 ## TypeScript
 
-### Fails
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```ts
 type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
@@ -20,7 +23,8 @@ await saveAsync(row);
 repo?.save(row);
 ```
 
-### Passes
+</td>
+<td>
 
 ```ts
 const saved = save(row);
@@ -28,6 +32,10 @@ if (!saved.ok) throw saved.error;
 
 void save(row);
 ```
+
+</td>
+</tr>
+</table>
 
 `void` is how you say you meant to drop it.
 

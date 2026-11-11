@@ -14,7 +14,10 @@ It's a proxy.
 
 ## TypeScript
 
-### Fails
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```ts
 import { randomBytes } from 'node:crypto';
@@ -28,7 +31,8 @@ function draw(n: number): number {
 }
 ```
 
-### Passes
+</td>
+<td>
 
 ```ts
 import { randomInt } from 'node:crypto';
@@ -36,6 +40,10 @@ import { randomInt } from 'node:crypto';
 const roll = randomInt(n);
 const odd = i % 2;
 ```
+
+</td>
+</tr>
+</table>
 
 ## What counts as random bits
 

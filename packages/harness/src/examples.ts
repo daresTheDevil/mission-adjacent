@@ -75,30 +75,69 @@ function fence(lang: string, code: string): string[] {
   return [`\`\`\`${lang}`, code.trimEnd(), '```'];
 }
 
+/** Bad and good in two columns. GitHub needs the blank lines to render code in a cell. */
+function sideBySide(lang: string, bad: string, good: string): string[] {
+  return [
+    '<table>',
+    '<tr><th>Fails</th><th>Passes</th></tr>',
+    '<tr>',
+    '<td>',
+    '',
+    ...fence(lang, bad),
+    '',
+    '</td>',
+    '<td>',
+    '',
+    ...fence(lang, good),
+    '',
+    '</td>',
+    '</tr>',
+    '</table>',
+  ];
+}
+
+const WIDTH = 80;
+
+/** Word-wraps one finding, since a code block won't. Later lines are indented two spaces. */
+function wrap(text: string): string[] {
+  const lines: string[] = [];
+  let current = '';
+  for (const word of text.split(' ')) {
+    const next = current === '' ? word : `${current} ${word}`;
+    if (next.length > WIDTH && current.trim() !== '') {
+      lines.push(current);
+      current = `  ${word}`;
+    } else {
+      current = next;
+    }
+  }
+  return [...lines, current];
+}
+
 function renderExample(page: Page, example: Example): string[] {
   if (example.findings.length === 0) {
     throw new Error(`${example.rule}: the bad sample fired nothing`);
   }
   const rigor = example.rigor === 'baseline' ? 'Baseline.' : 'Strict only.';
-  const said = example.findings.map((f) => `bad${page.ext}:${String(f.line)}: ${f.message}`).join('\n');
-  const lines = [
+  const said = example.findings
+    .flatMap((f) => wrap(`bad${page.ext}:${String(f.line)}: ${f.message}`))
+    .join('\n');
+  const code =
+    example.good === undefined
+      ? ['Fails:', '', ...fence(page.lang, example.bad)]
+      : sideBySide(page.lang, example.bad, example.good);
+  return [
     '',
     `## ${example.rule}`,
     '',
     `${rigor} ${example.why}`,
     '',
-    'Fails:',
-    '',
-    ...fence(page.lang, example.bad),
+    ...code,
     '',
     `${page.tool} says:`,
     '',
     ...fence('text', said),
   ];
-  if (example.good !== undefined) {
-    lines.push('', 'Passes:', '', ...fence(page.lang, example.good));
-  }
-  return lines;
 }
 
 export function renderPage(page: Page): string {

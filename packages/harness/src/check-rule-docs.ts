@@ -1,10 +1,10 @@
 /**
  * check-rule-docs
  *
- * Lints every snippet under `### Fails` and `### Passes` in the plugin's rule
+ * Lints every snippet in the Fails and Passes columns of the plugin's rule
  * pages with the shipped config plus the gaming layer, with type information.
- * Only the page's own rule counts. A Fails snippet has to fire the page's rule, a Passes snippet has to
- * leave it quiet, and neither can fail to parse. Exits 1 otherwise, so a page
+ * Only the page's own rule counts. A Fails snippet has to fire it, a Passes
+ * snippet has to leave it quiet, and neither can fail to parse. Exits 1 otherwise, so a page
  * can't show something the rule doesn't do.
  */
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';

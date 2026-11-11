@@ -62,107 +62,163 @@ What each squawk rule in the Postgres configs flags. CI runs squawk on every sam
 
 Baseline. Cited by PG-11 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
-ALTER TABLE widget ADD COLUMN IF NOT EXISTS token uuid DEFAULT gen_random_uuid();
+ALTER TABLE widget
+  ADD COLUMN IF NOT EXISTS token uuid
+  DEFAULT gen_random_uuid();
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Adding a generated column requires a table rewrite with an `ACCESS EXCLUSIVE` lock. In Postgres versions 11+, non-VOLATILE DEFAULTs can be added without a rewrite. Add the column as nullable, backfill existing rows, and add a trigger to update the column on write instead.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
--- Add the column with no default, then set one. Backfill old rows in batches.
+-- Add the column with no default, then set one.
+-- Backfill old rows in batches.
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 BEGIN;
 ALTER TABLE widget ADD COLUMN IF NOT EXISTS token uuid;
-ALTER TABLE widget ALTER COLUMN token SET DEFAULT gen_random_uuid();
+ALTER TABLE widget
+  ALTER COLUMN token SET DEFAULT gen_random_uuid();
 COMMIT;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:3: Adding a generated column requires a table rewrite with an `ACCESS
+  EXCLUSIVE` lock. In Postgres versions 11+, non-VOLATILE DEFAULTs can be added
+  without a rewrite. Add the column as nullable, backfill existing rows, and add
+  a trigger to update the column on write instead.
 ```
 
 ## adding-foreign-key-constraint
 
 Baseline. Cited by PG-9 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
-ALTER TABLE widget ADD CONSTRAINT widget_owner_fk FOREIGN KEY (owner_id) REFERENCES owner (id);
+ALTER TABLE widget
+  ADD CONSTRAINT widget_owner_fk
+  FOREIGN KEY (owner_id) REFERENCES owner (id);
 ```
+
+</td>
+<td>
+
+```sql
+-- NOT VALID skips the scan. VALIDATE in a later
+-- migration takes a weaker lock.
+SET lock_timeout = '2s';
+SET statement_timeout = '30s';
+BEGIN;
+ALTER TABLE widget
+  ADD CONSTRAINT widget_owner_fk
+  FOREIGN KEY (owner_id) REFERENCES owner (id)
+  NOT VALID;
+COMMIT;
+```
+
+</td>
+</tr>
+</table>
 
 squawk says:
 
 ```text
-bad.sql:1: Adding a foreign key constraint requires a table scan and a `SHARE ROW EXCLUSIVE` lock on both tables, which blocks writes to each table. Add `NOT VALID` to the constraint in one transaction and then VALIDATE the constraint in a separate transaction.
-```
-
-Passes:
-
-```sql
--- NOT VALID skips the scan. VALIDATE in a later migration takes a weaker lock.
-SET lock_timeout = '2s';
-SET statement_timeout = '30s';
-BEGIN;
-ALTER TABLE widget ADD CONSTRAINT widget_owner_fk FOREIGN KEY (owner_id) REFERENCES owner (id) NOT VALID;
-COMMIT;
+bad.sql:2: Adding a foreign key constraint requires a table scan and a `SHARE
+  ROW EXCLUSIVE` lock on both tables, which blocks writes to each table. Add
+  `NOT VALID` to the constraint in one transaction and then VALIDATE the
+  constraint in a separate transaction.
 ```
 
 ## adding-not-nullable-field
 
 Baseline. Cited by PG-10 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 ALTER TABLE widget ALTER COLUMN name SET NOT NULL;
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Setting a column `NOT NULL` blocks reads while the table is scanned. Make the field nullable and use a `CHECK` constraint instead.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
--- A validated CHECK lets SET NOT NULL skip the scan. Validate it in a later migration, then SET NOT NULL.
+-- A validated CHECK lets SET NOT NULL skip the scan.
+-- Validate it in a later migration, then SET NOT NULL.
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 BEGIN;
-ALTER TABLE widget ADD CONSTRAINT widget_name_not_null CHECK (name IS NOT NULL) NOT VALID;
+ALTER TABLE widget
+  ADD CONSTRAINT widget_name_not_null
+  CHECK (name IS NOT NULL) NOT VALID;
 COMMIT;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: Setting a column `NOT NULL` blocks reads while the table is scanned.
+  Make the field nullable and use a `CHECK` constraint instead.
 ```
 
 ## adding-required-field
 
 Baseline. Not from a standard. squawk's default. A new NOT NULL column with no default fails on a table with rows, and old code's inserts fail once it's there. Postgres reports both, but no manual page says to avoid it.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
-ALTER TABLE widget ADD COLUMN IF NOT EXISTS sku text NOT NULL;
+ALTER TABLE widget
+  ADD COLUMN IF NOT EXISTS sku text NOT NULL;
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Adding a new column that is `NOT NULL` and has no default value to an existing table effectively makes it required. Make the field nullable or add a non-VOLATILE DEFAULT
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 -- A constant default fills existing rows without a rewrite.
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
-ALTER TABLE widget ADD COLUMN IF NOT EXISTS sku text NOT NULL DEFAULT '';
+ALTER TABLE widget
+  ADD COLUMN IF NOT EXISTS sku text NOT NULL DEFAULT '';
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:2: Adding a new column that is `NOT NULL` and has no default value to an
+  existing table effectively makes it required. Make the field nullable or add a
+  non-VOLATILE DEFAULT
 ```
 
 ## adding-serial-primary-key-field
@@ -172,13 +228,16 @@ Baseline. Cited by PG-12 in [applicability](../applicability.md).
 Fails:
 
 ```sql
-ALTER TABLE widget ADD COLUMN IF NOT EXISTS id serial PRIMARY KEY;
+ALTER TABLE widget
+  ADD COLUMN IF NOT EXISTS id serial PRIMARY KEY;
 ```
 
 squawk says:
 
 ```text
-bad.sql:1: Adding a primary key constraint requires an `ACCESS EXCLUSIVE` lock that will block all reads and writes to the table while the primary key index is built. Add the `PRIMARY KEY` constraint `USING` an index.
+bad.sql:2: Adding a primary key constraint requires an `ACCESS EXCLUSIVE` lock
+  that will block all reads and writes to the table while the primary key index
+  is built. Add the `PRIMARY KEY` constraint `USING` an index.
 ```
 
 ## ban-add-enum-value
@@ -194,7 +253,8 @@ ALTER TYPE widget_status ADD VALUE IF NOT EXISTS 'archived';
 squawk says:
 
 ```text
-bad.sql:1: Adding an enum value changes the set of values existing clients can receive.
+bad.sql:1: Adding an enum value changes the set of values existing clients can
+  receive.
 ```
 
 ## ban-alter-domain-with-add-constraint
@@ -204,13 +264,15 @@ Baseline. Cited by PG-14 in [applicability](../applicability.md).
 Fails:
 
 ```sql
-ALTER DOMAIN positive_int ADD CONSTRAINT positive CHECK (VALUE > 0);
+ALTER DOMAIN positive_int
+  ADD CONSTRAINT positive CHECK (VALUE > 0);
 ```
 
 squawk says:
 
 ```text
-bad.sql:1: Domains with constraints have poor support for online migrations. Use table and column constraints instead.
+bad.sql:2: Domains with constraints have poor support for online migrations. Use
+  table and column constraints instead.
 ```
 
 ## ban-alter-identity
@@ -249,19 +311,17 @@ bad.sql:1: Changing row level security may change access for existing clients.
 
 Baseline. Cited by PG-21 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 CREATE TABLE IF NOT EXISTS widget (code char(4));
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Using `character` is likely a mistake and should almost always be replaced by `text` or `varchar`.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
@@ -269,31 +329,54 @@ SET statement_timeout = '30s';
 CREATE TABLE IF NOT EXISTS widget (code text);
 ```
 
-## ban-concurrent-index-creation-in-transaction
-
-Baseline. Cited by PG-4 in [applicability](../applicability.md).
-
-Fails:
-
-```sql
-BEGIN;
-CREATE INDEX CONCURRENTLY IF NOT EXISTS widget_name_idx ON widget (name);
-COMMIT;
-```
+</td>
+</tr>
+</table>
 
 squawk says:
 
 ```text
-bad.sql:2: While regular index creation can happen inside a transaction, this is not allowed when the `CONCURRENTLY` option is used. Build the index outside any transactions.
+bad.sql:1: Using `character` is likely a mistake and should almost always be
+  replaced by `text` or `varchar`.
 ```
 
-Passes:
+## ban-concurrent-index-creation-in-transaction
+
+Baseline. Cited by PG-4 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```sql
+BEGIN;
+CREATE INDEX CONCURRENTLY IF NOT EXISTS widget_name_idx
+  ON widget (name);
+COMMIT;
+```
+
+</td>
+<td>
 
 ```sql
 -- No BEGIN. CONCURRENTLY can't run inside a transaction.
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
-CREATE INDEX CONCURRENTLY IF NOT EXISTS widget_name_idx ON widget (name);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS widget_name_idx
+  ON widget (name);
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:2: While regular index creation can happen inside a transaction, this is
+  not allowed when the `CONCURRENTLY` option is used. Build the index outside
+  any transactions.
 ```
 
 ## ban-create-domain-with-constraint
@@ -309,7 +392,8 @@ CREATE DOMAIN positive_int AS bigint CHECK (VALUE > 0);
 squawk says:
 
 ```text
-bad.sql:1: Domains with constraints have poor support for online migrations. Use table and column constraints instead.
+bad.sql:1: Domains with constraints have poor support for online migrations. Use
+  table and column constraints instead.
 ```
 
 ## ban-drop-column
@@ -335,13 +419,15 @@ Baseline. Not from a standard. Not in the manual. It's a deploy rule: code that'
 Fails:
 
 ```sql
-ALTER TABLE widget DROP CONSTRAINT IF EXISTS widget_name_check;
+ALTER TABLE widget
+  DROP CONSTRAINT IF EXISTS widget_name_check;
 ```
 
 squawk says:
 
 ```text
-bad.sql:1: Dropping a constraint may remove a guarantee that existing clients assume.
+bad.sql:2: Dropping a constraint may remove a guarantee that existing clients
+  assume.
 ```
 
 ## ban-drop-database
@@ -405,7 +491,8 @@ DROP EXTENSION IF EXISTS pgcrypto;
 squawk says:
 
 ```text
-bad.sql:1: Dropping an extension also removes its functions, types, and other objects, which may break existing clients.
+bad.sql:1: Dropping an extension also removes its functions, types, and other
+  objects, which may break existing clients.
 ```
 
 ## ban-drop-function
@@ -431,13 +518,14 @@ Baseline. Not from a standard. Not in the manual. It's a deploy rule: code that'
 Fails:
 
 ```sql
-ALTER TABLE widget ALTER COLUMN total DROP EXPRESSION IF EXISTS;
+ALTER TABLE widget
+  ALTER COLUMN total DROP EXPRESSION IF EXISTS;
 ```
 
 squawk says:
 
 ```text
-bad.sql:1: Dropping a generated expression may break existing clients.
+bad.sql:2: Dropping a generated expression may break existing clients.
 ```
 
 ## ban-drop-not-null
@@ -540,25 +628,33 @@ bad.sql:1: Dropping a view may break existing clients.
 
 Baseline. Not from a standard. squawk's default. Postgres rejects the statement at run time and squawk says so before it ships. I didn't find the error on the manual's UPDATE page.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 UPDATE widget SET name = 'a', name = 'b';
 ```
+
+</td>
+<td>
+
+```sql
+SET lock_timeout = '2s';
+SET statement_timeout = '30s';
+UPDATE widget SET name = 'b';
+```
+
+</td>
+</tr>
+</table>
 
 squawk says:
 
 ```text
 bad.sql:1: Multiple assignments to the same column `name`.
 bad.sql:1: Multiple assignments to the same column `name`.
-```
-
-Passes:
-
-```sql
-SET lock_timeout = '2s';
-SET statement_timeout = '30s';
-UPDATE widget SET name = 'b';
 ```
 
 ## ban-set-schema
@@ -590,27 +686,28 @@ TRUNCATE widget CASCADE;
 squawk says:
 
 ```text
-bad.sql:1: Using `CASCADE` will recursively truncate any tables that foreign key to the referenced tables! So if you had foreign keys setup as `a <- b <- c` and truncated `a`, then `b` & `c` would also be truncated! Remove the `CASCADE` and specify exactly which tables you want to truncate.
+bad.sql:1: Using `CASCADE` will recursively truncate any tables that foreign key
+  to the referenced tables! So if you had foreign keys setup as `a <- b <- c`
+  and truncated `a`, then `b` & `c` would also be truncated! Remove the
+  `CASCADE` and specify exactly which tables you want to truncate.
 ```
 
 ## ban-uncommitted-transaction
 
 Baseline. Cited by PG-18 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 BEGIN;
 CREATE TABLE IF NOT EXISTS widget (id bigint);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Transaction never committed or rolled back. Add a `COMMIT` or `ROLLBACK` statement to complete the transaction.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
@@ -618,6 +715,17 @@ SET statement_timeout = '30s';
 BEGIN;
 CREATE TABLE IF NOT EXISTS widget (id bigint);
 COMMIT;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: Transaction never committed or rolled back. Add a `COMMIT` or
+  `ROLLBACK` statement to complete the transaction.
 ```
 
 ## changing-column-type
@@ -633,78 +741,104 @@ ALTER TABLE widget ALTER COLUMN name TYPE text;
 squawk says:
 
 ```text
-bad.sql:1: Changing a column type requires an `ACCESS EXCLUSIVE` lock on the table which blocks reads and writes while the table is rewritten. Changing the type of the column may also break other clients reading from the table.
+bad.sql:1: Changing a column type requires an `ACCESS EXCLUSIVE` lock on the
+  table which blocks reads and writes while the table is rewritten. Changing the
+  type of the column may also break other clients reading from the table.
 ```
 
 ## constraint-missing-not-valid
 
 Baseline. Cited by PG-9 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
-ALTER TABLE widget ADD CONSTRAINT widget_qty_check CHECK (qty >= 0);
+ALTER TABLE widget
+  ADD CONSTRAINT widget_qty_check CHECK (qty >= 0);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: By default new constraints require a table scan and block writes to the table while that scan occurs. Use `NOT VALID` with a later `VALIDATE CONSTRAINT` call.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 -- Validate it in a later migration.
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 BEGIN;
-ALTER TABLE widget ADD CONSTRAINT widget_qty_check CHECK (qty >= 0) NOT VALID;
+ALTER TABLE widget
+  ADD CONSTRAINT widget_qty_check CHECK (qty >= 0)
+  NOT VALID;
 COMMIT;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:2: By default new constraints require a table scan and block writes to
+  the table while that scan occurs. Use `NOT VALID` with a later `VALIDATE
+  CONSTRAINT` call.
 ```
 
 ## disallowed-unique-constraint
 
 Baseline. Cited by PG-12 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
-ALTER TABLE widget ADD CONSTRAINT widget_sku_key UNIQUE (sku);
+ALTER TABLE widget
+  ADD CONSTRAINT widget_sku_key UNIQUE (sku);
 ```
+
+</td>
+<td>
+
+```sql
+-- Build the index without blocking writes. Attach it
+-- as the constraint in a later migration.
+SET lock_timeout = '2s';
+SET statement_timeout = '30s';
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS
+  widget_sku_key ON widget (sku);
+```
+
+</td>
+</tr>
+</table>
 
 squawk says:
 
 ```text
-bad.sql:1: Adding a `UNIQUE` constraint requires an `ACCESS EXCLUSIVE` lock which blocks reads and writes to the table while the index is built. Create an index `CONCURRENTLY` and create the constraint using the index.
-```
-
-Passes:
-
-```sql
--- Build the index without blocking writes. Attach it as the constraint in a later migration.
-SET lock_timeout = '2s';
-SET statement_timeout = '30s';
-CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS widget_sku_key ON widget (sku);
+bad.sql:2: Adding a `UNIQUE` constraint requires an `ACCESS EXCLUSIVE` lock
+  which blocks reads and writes to the table while the index is built. Create an
+  index `CONCURRENTLY` and create the constraint using the index.
 ```
 
 ## identifier-too-long
 
 Baseline. Cited by PG-19 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 CREATE TABLE IF NOT EXISTS widget_name_that_runs_far_past_what_postgres_keeps_before_it_truncates (id bigint);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: `widget_name_that_runs_far_past_what_postgres_keeps_before_it_truncates` is too long and will be truncated to 63 bytes.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
@@ -712,47 +846,66 @@ SET statement_timeout = '30s';
 CREATE TABLE IF NOT EXISTS widget (id bigint);
 ```
 
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1:
+  `widget_name_that_runs_far_past_what_postgres_keeps_before_it_truncates` is
+  too long and will be truncated to 63 bytes.
+```
+
 ## prefer-bigint-over-int
 
 Baseline. Cited by PG-20 and MONEY-2 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 CREATE TABLE IF NOT EXISTS widget (qty integer);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Using 32-bit integer fields can result in hitting the max `int` limit. Use 64-bit integer values instead to prevent hitting this limit.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 CREATE TABLE IF NOT EXISTS widget (qty bigint);
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: Using 32-bit integer fields can result in hitting the max `int`
+  limit. Use 64-bit integer values instead to prevent hitting this limit.
 ```
 
 ## prefer-bigint-over-smallint
 
 Baseline. Cited by PG-20 and MONEY-2 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 CREATE TABLE IF NOT EXISTS widget (qty smallint);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Using 16-bit integer fields can result in hitting the max `int` limit. Use 64-bit integer values instead to prevent hitting this limit.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
@@ -760,47 +913,69 @@ SET statement_timeout = '30s';
 CREATE TABLE IF NOT EXISTS widget (qty bigint);
 ```
 
-## prefer-identity
-
-Baseline. Not from a standard. squawk's default. The manual calls serial "merely a notational convenience" but doesn't say to avoid it.
-
-Fails:
-
-```sql
-CREATE TABLE IF NOT EXISTS widget (id bigserial PRIMARY KEY);
-```
+</td>
+</tr>
+</table>
 
 squawk says:
 
 ```text
-bad.sql:1: Serial types make schema, dependency, and permission management difficult. Use an `IDENTITY` column instead.
+bad.sql:1: Using 16-bit integer fields can result in hitting the max `int`
+  limit. Use 64-bit integer values instead to prevent hitting this limit.
 ```
 
-Passes:
+## prefer-identity
+
+Baseline. Not from a standard. squawk's default. The manual calls serial "merely a notational convenience" but doesn't say to avoid it.
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```sql
+CREATE TABLE IF NOT EXISTS widget (
+  id bigserial PRIMARY KEY
+);
+```
+
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
-CREATE TABLE IF NOT EXISTS widget (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS widget (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY
+);
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:2: Serial types make schema, dependency, and permission management
+  difficult. Use an `IDENTITY` column instead.
 ```
 
 ## prefer-repack
 
 Baseline. Cited by PG-6 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 VACUUM FULL widget;
 ```
 
-squawk says:
-
-```text
-bad.sql:1: `vacuum full` requires an `ACCESS EXCLUSIVE` lock which blocks reads and writes to the table. Use `repack` to rewrite the table without blocking reads and writes.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
@@ -808,23 +983,33 @@ SET statement_timeout = '30s';
 REPACK widget;
 ```
 
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: `vacuum full` requires an `ACCESS EXCLUSIVE` lock which blocks reads
+  and writes to the table. Use `repack` to rewrite the table without blocking
+  reads and writes.
+```
+
 ## prefer-robust-stmts
 
 Baseline. Not from a standard. squawk's default. A migration that fails halfway can be rerun if each statement is guarded with IF EXISTS or IF NOT EXISTS. It fires on every ADD CONSTRAINT, since the DROP CONSTRAINT IF EXISTS guard trips ban-drop-constraint, so constraint adds need a squawk-ignore line.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 CREATE TABLE widget (id bigint);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Missing `IF NOT EXISTS`, the migration can't be rerun if it fails part way through.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
@@ -832,52 +1017,87 @@ SET statement_timeout = '30s';
 CREATE TABLE IF NOT EXISTS widget (id bigint);
 ```
 
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: Missing `IF NOT EXISTS`, the migration can't be rerun if it fails
+  part way through.
+```
+
 ## prefer-text-field
 
 Baseline. Not from a standard. squawk's default. Its reason is the ACCESS EXCLUSIVE lock to change a varchar(n) length later. The manual says there's no speed reason to pick a limit, not that a limit is wrong.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 CREATE TABLE IF NOT EXISTS widget (name varchar(100));
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Changing the size of a `varchar` field requires an `ACCESS EXCLUSIVE` lock, that will prevent all reads and writes to the table. Use a `TEXT` field with a `CHECK` constraint.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
-CREATE TABLE IF NOT EXISTS widget (name text CHECK (char_length(name) <= 100));
+CREATE TABLE IF NOT EXISTS widget (
+  name text CHECK (char_length(name) <= 100)
+);
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: Changing the size of a `varchar` field requires an `ACCESS EXCLUSIVE`
+  lock, that will prevent all reads and writes to the table. Use a `TEXT` field
+  with a `CHECK` constraint.
 ```
 
 ## prefer-timestamp-tz
 
 Baseline. Cited by PG-22 and LOG-3 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 CREATE TABLE IF NOT EXISTS widget (created_at timestamp);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: When Postgres stores a datetime in a `timestamp` field, Postgres drops the UTC offset. This means 2019-10-11 21:11:24+02 and 2019-10-11 21:11:24-06 will both be stored as 2019-10-11 21:11:24 in the database, even though they are eight hours apart in time. Use `timestamptz` instead of `timestamp` for your column type.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 CREATE TABLE IF NOT EXISTS widget (created_at timestamptz);
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: When Postgres stores a datetime in a `timestamp` field, Postgres
+  drops the UTC offset. This means 2019-10-11 21:11:24+02 and 2019-10-11
+  21:11:24-06 will both be stored as 2019-10-11 21:11:24 in the database, even
+  though they are eight hours apart in time. Use `timestamptz` instead of
+  `timestamp` for your column type.
 ```
 
 ## renaming-column
@@ -932,48 +1152,68 @@ bad.sql:1: Renaming a table may break existing clients.
 
 Baseline. Cited by PG-1 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 CREATE INDEX IF NOT EXISTS widget_name_idx ON widget (name);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: During normal index creation, table updates are blocked, but reads are still allowed. Use `concurrently` to avoid blocking writes.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
-CREATE INDEX CONCURRENTLY IF NOT EXISTS widget_name_idx ON widget (name);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS widget_name_idx
+  ON widget (name);
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: During normal index creation, table updates are blocked, but reads
+  are still allowed. Use `concurrently` to avoid blocking writes.
 ```
 
 ## require-concurrent-index-deletion
 
 Baseline. Cited by PG-2 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 DROP INDEX IF EXISTS widget_name_idx;
 ```
 
-squawk says:
-
-```text
-bad.sql:1: A normal `DROP INDEX` acquires an `ACCESS EXCLUSIVE` lock on the table, blocking other accesses until the index drop can complete. Drop the index `CONCURRENTLY`.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 DROP INDEX CONCURRENTLY IF EXISTS widget_name_idx;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: A normal `DROP INDEX` acquires an `ACCESS EXCLUSIVE` lock on the
+  table, blocking other accesses until the index drop can complete. Drop the
+  index `CONCURRENTLY`.
 ```
 
 ## require-concurrent-partition-detach
@@ -989,31 +1229,41 @@ ALTER TABLE ledger DETACH PARTITION ledger_2025;
 squawk says:
 
 ```text
-bad.sql:1: Detaching a partition requires an `ACCESS EXCLUSIVE` lock, which prevents reads and writes to the table. Detach the partition `CONCURRENTLY`.
+bad.sql:1: Detaching a partition requires an `ACCESS EXCLUSIVE` lock, which
+  prevents reads and writes to the table. Detach the partition `CONCURRENTLY`.
 ```
 
 ## require-concurrent-reindex
 
 Baseline. Cited by PG-3 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 REINDEX INDEX widget_name_idx;
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Reindexing a table or index without `concurrently` blocks reads and writes. Use `concurrently` to avoid blocking reads and writes.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 REINDEX INDEX CONCURRENTLY widget_name_idx;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: Reindexing a table or index without `concurrently` blocks reads and
+  writes. Use `concurrently` to avoid blocking reads and writes.
 ```
 
 ## require-enum-value-ordering
@@ -1029,62 +1279,86 @@ ALTER TYPE widget_status ADD VALUE IF NOT EXISTS 'archived';
 squawk says:
 
 ```text
-bad.sql:1: ADD VALUE without BEFORE or AFTER appends the value to the end of the enum, which may result in unexpected ordering. Add `BEFORE` or `AFTER` to specify the position of the new enum value.
+bad.sql:1: ADD VALUE without BEFORE or AFTER appends the value to the end of the
+  enum, which may result in unexpected ordering. Add `BEFORE` or `AFTER` to
+  specify the position of the new enum value.
 ```
 
 ## require-lock-timeout
 
 Baseline. Cited by PG-7 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 ALTER TABLE widget ADD COLUMN IF NOT EXISTS note text;
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Missing `set lock_timeout` before potentially slow ACCESS EXCLUSIVE lock operations Configure a `lock_timeout` before this statement. Statement requires: ACCESS EXCLUSIVE lock; blocking: reads, writes, schema changes.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 ALTER TABLE widget ADD COLUMN IF NOT EXISTS note text;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: Missing `set lock_timeout` before potentially slow ACCESS EXCLUSIVE
+  lock operations Configure a `lock_timeout` before this statement. Statement
+  requires: ACCESS EXCLUSIVE lock; blocking: reads, writes, schema changes.
 ```
 
 ## require-statement-timeout
 
 Baseline. Cited by PG-8 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 ALTER TABLE widget ADD COLUMN IF NOT EXISTS note text;
 ```
 
-squawk says:
-
-```text
-bad.sql:1: Missing `set statement_timeout` before potentially slow operations Configure a `statement_timeout` before this statement
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 ALTER TABLE widget ADD COLUMN IF NOT EXISTS note text;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: Missing `set statement_timeout` before potentially slow operations
+  Configure a `statement_timeout` before this statement
 ```
 
 ## transaction-nesting
 
 Baseline. Cited by PG-18 in [applicability](../applicability.md).
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 BEGIN;
@@ -1094,14 +1368,8 @@ COMMIT;
 COMMIT;
 ```
 
-squawk says:
-
-```text
-bad.sql:2: There is an existing transaction already in progress. Put migration statements in separate files to have them be in separate transactions or don't use the assume-in-transaction setting.
-bad.sql:5: There is no transaction to `COMMIT` or `ROLLBACK`. `BEGIN` a transaction at an earlier point in the migration or remove this statement.
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
@@ -1109,29 +1377,51 @@ SET statement_timeout = '30s';
 BEGIN;
 CREATE TABLE IF NOT EXISTS widget (id bigint);
 COMMIT;
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:2: There is an existing transaction already in progress. Put migration
+  statements in separate files to have them be in separate transactions or don't
+  use the assume-in-transaction setting.
+bad.sql:5: There is no transaction to `COMMIT` or `ROLLBACK`. `BEGIN` a
+  transaction at an earlier point in the migration or remove this statement.
 ```
 
 ## unused-ignore
 
 Baseline. Not from a standard. squawk's default. Flags a squawk-ignore comment that names a rule squawk doesn't have. Keeps the ignores honest.
 
-Fails:
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```sql
 -- squawk-ignore ban-every-mistake
 CREATE TABLE IF NOT EXISTS widget (id bigint);
 ```
 
-squawk says:
-
-```text
-bad.sql:1: unknown name ban-every-mistake
-```
-
-Passes:
+</td>
+<td>
 
 ```sql
 SET lock_timeout = '2s';
 SET statement_timeout = '30s';
 CREATE TABLE IF NOT EXISTS widget (id bigint);
+```
+
+</td>
+</tr>
+</table>
+
+squawk says:
+
+```text
+bad.sql:1: unknown name ban-every-mistake
 ```

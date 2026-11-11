@@ -8,7 +8,10 @@ So it's a proxy.
 
 ## TypeScript
 
-### Fails
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```ts
 while (true) {
@@ -16,7 +19,8 @@ while (true) {
 }
 ```
 
-### Passes
+</td>
+<td>
 
 ```ts
 while (true) {
@@ -28,6 +32,10 @@ for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
   poll();
 }
 ```
+
+</td>
+</tr>
+</table>
 
 ## Options
 

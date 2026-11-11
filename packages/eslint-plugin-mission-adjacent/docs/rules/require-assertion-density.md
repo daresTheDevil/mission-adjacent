@@ -15,7 +15,10 @@ The second is there because that's how preconditions get written in TypeScript.
 
 ## TypeScript
 
-### Fails
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```ts
 function payout(bet: number, odds: number): number {
@@ -25,7 +28,8 @@ function payout(bet: number, odds: number): number {
 }
 ```
 
-### Passes
+</td>
+<td>
 
 ```ts
 function payout(bet: number, odds: number): number {
@@ -35,6 +39,10 @@ function payout(bet: number, odds: number): number {
   return gross - gross * TAX_RATE;
 }
 ```
+
+</td>
+</tr>
+</table>
 
 ## Options
 

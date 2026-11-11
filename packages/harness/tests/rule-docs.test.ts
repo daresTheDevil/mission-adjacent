@@ -12,23 +12,31 @@ declare function open(path: string): Disposable;
 
 ## TypeScript
 
-### Fails
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 \`\`\`ts
 open('a');
 \`\`\`
 
-Prose between.
-
 \`\`\`ts
 open('b');
 \`\`\`
 
-### Passes
+</td>
+<td>
 
 \`\`\`ts
 using f = open('a');
 \`\`\`
+
+</td>
+</tr>
+</table>
+
+Prose after.
 
 ## Options
 
@@ -38,7 +46,7 @@ not an example
 `;
 
 describe('docExamples', () => {
-  it('reads the setup and every block under Fails and Passes, and nothing after', () => {
+  it('reads the setup and every block in the Fails and Passes columns, and nothing after', () => {
     expect(docExamples(page)).toEqual({
       setup: 'declare function open(path: string): Disposable;\n',
       fails: ["open('a');\n", "open('b');\n"],
@@ -50,7 +58,8 @@ describe('docExamples', () => {
     expect(docExamples('# metric\n\n## Options\n')).toEqual({ setup: '', fails: [], passes: [] });
   });
 
-  it('throws on a Fails heading with no code under it', () => {
-    expect(() => docExamples('# r\n\n### Fails\n\nNothing.\n\n### Passes\n')).toThrow(/Fails has no ts block/);
+  it('throws on a column with no code in it', () => {
+    const empty = '<tr><th>Fails</th><th>Passes</th></tr>\n<tr>\n<td>\n\nNothing.\n\n</td>\n<td>\n\n</td>\n</tr>\n';
+    expect(() => docExamples(empty)).toThrow(/Fails has no ts block/);
   });
 });

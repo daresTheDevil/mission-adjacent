@@ -1,1 +1,2 @@
-ALTER DOMAIN positive_int ADD CONSTRAINT positive CHECK (VALUE > 0);
+ALTER DOMAIN positive_int
+  ADD CONSTRAINT positive CHECK (VALUE > 0);

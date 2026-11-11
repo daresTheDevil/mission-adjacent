@@ -16,7 +16,10 @@ declare const CONFIG_PATH: string;
 
 ## TypeScript
 
-### Fails
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```ts
 function firstLine(path: string): string {
@@ -25,9 +28,8 @@ function firstLine(path: string): string {
 }
 ```
 
-If `readLine` throws, nothing closes the file. If it doesn't throw, nothing closes the file either.
-
-### Passes
+</td>
+<td>
 
 ```ts
 function firstLine(path: string): string {
@@ -40,6 +42,12 @@ function openConfig(): Handle {
   return file;
 }
 ```
+
+</td>
+</tr>
+</table>
+
+If `readLine` throws, nothing closes the file. If it doesn't throw, nothing closes the file either.
 
 ## Handing it on
 

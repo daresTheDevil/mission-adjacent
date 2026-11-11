@@ -12,7 +12,10 @@ It's a proxy.
 
 ## TypeScript
 
-### Fails
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
 
 ```ts
 const stop = Math.floor(Math.random() * stops);
@@ -20,7 +23,8 @@ const pick = Math['random'];
 const { random } = Math;
 ```
 
-### Passes
+</td>
+<td>
 
 ```ts
 import { randomInt } from 'node:crypto';
@@ -28,6 +32,10 @@ import { randomInt } from 'node:crypto';
 const stop = randomInt(stops);
 crypto.getRandomValues(new Uint32Array(1));
 ```
+
+</td>
+</tr>
+</table>
 
 ## Options
 
