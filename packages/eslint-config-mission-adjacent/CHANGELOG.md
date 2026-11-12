@@ -1,5 +1,13 @@
 # eslint-config-mission-adjacent
 
+## 0.4.1
+
+### Patch Changes
+
+- No change to the ESLint rules or the config. A Go upgrade that changes the ruleguard rules now misses golangci-lint's cache by itself, so nobody runs `cache clean` by hand and CI's cache key doesn't need the rules files.
+- Updated dependencies
+  - eslint-plugin-mission-adjacent@0.4.1
+
 ## 0.4.0
 
 ### Minor Changes
