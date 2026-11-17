@@ -2,6 +2,8 @@
 
 One person maintains this. Issues and pull requests are welcome. Replies may be slow.
 
+The [code of conduct](CODE_OF_CONDUCT.md) applies here.
+
 ## Setup
 
 Node 22 or later and pnpm 11. The Go checks and the installer tests also need Go 1.27 and shellcheck. CI uses Go 1.27.4. squawk comes from npm with the rest.

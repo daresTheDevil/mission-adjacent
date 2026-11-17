@@ -249,4 +249,4 @@ Opt-in. These rows apply to a repo installed with `--layer gaming`, on top of it
 - `squawk/renaming-column`: Not in the manual. It's a deploy rule: code that's still running uses the old name. squawk's default.
 - `squawk/renaming-object`: Not in the manual. It's a deploy rule: code that's still running uses the old name. squawk's default.
 - `squawk/renaming-table`: Not in the manual. It's a deploy rule: code that's still running uses the old name. squawk's default.
-- `squawk/unused-ignore`: squawk's default. Flags a squawk-ignore comment that names a rule squawk doesn't have. Keeps the ignores honest.
+- `squawk/unused-ignore`: squawk's default. Flags a squawk-ignore comment that names a rule squawk doesn't have, which would otherwise silence nothing and look like it did.

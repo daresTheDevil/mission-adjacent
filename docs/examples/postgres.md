@@ -1395,7 +1395,7 @@ bad.sql:5: There is no transaction to `COMMIT` or `ROLLBACK`. `BEGIN` a
 
 ## unused-ignore
 
-Baseline. Not from a standard. squawk's default. Flags a squawk-ignore comment that names a rule squawk doesn't have. Keeps the ignores honest.
+Baseline. Not from a standard. squawk's default. Flags a squawk-ignore comment that names a rule squawk doesn't have, which would otherwise silence nothing and look like it did.
 
 <table>
 <tr><th>Fails</th><th>Passes</th></tr>
