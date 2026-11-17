@@ -16,7 +16,7 @@ This project doesn't make code safe and doesn't claim to. See the notice in the 
 
 ## Versions
 
-Only the latest published version gets fixes. Nothing is published yet.
+Only the latest GitHub release gets fixes. Nothing is on npm.
 
 ## Response
 
