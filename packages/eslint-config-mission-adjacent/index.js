@@ -8,7 +8,7 @@
  *            list of core rules, and every mission-adjacent rule. Type-aware, so
  *            it needs `parserOptions.projectService` and a tsconfig. Touches
  *            JavaScript and TypeScript files only.
- *   spine    The five mission-adjacent rules that run on syntax alone. No
+ *   spine    The six mission-adjacent rules that run on syntax alone. No
  *            tsconfig needed. Start here if type-aware lint isn't wired up yet.
  *   loud     Stricter rules that report thousands of things on old code. Spread it
  *            after the default and adopt it behind bulk suppressions. See
@@ -87,6 +87,8 @@ export const spine = defineConfig(
       'mission-adjacent/cyclomatic-complexity': ['error', { max: 20 }],
       // Sonar S3776. 15 is Sonar's number, not a safety standard's.
       'mission-adjacent/cognitive-complexity': ['error', { max: 15 }],
+      // Mine. The Go configs ask the same of //nolint through nolintlint.
+      'mission-adjacent/require-disable-reason': 'error',
     },
   },
   {

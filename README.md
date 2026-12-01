@@ -135,7 +135,7 @@ export default [
 ];
 ```
 
-`spine` is the five plugin rules that work on syntax alone, with their own
+`spine` is the six plugin rules that work on syntax alone, with their own
 parser setup. No tsconfig needed. Start here to try it on an existing repo before
 wiring up typed linting:
 
@@ -192,6 +192,7 @@ samples CI runs.
 | [`no-unbounded-recursion`](packages/eslint-plugin-mission-adjacent/docs/rules/no-unbounded-recursion.md) | Power of 10 rule 1, JSF AV 119, AUTOSAR A7-5-2 | spine | A function, arrow included, that calls itself with no guard before the call. A proxy for unbounded stack. |
 | [`cyclomatic-complexity`](packages/eslint-plugin-mission-adjacent/docs/rules/cyclomatic-complexity.md) | JSF AV 3, NASA SWE-220, NIST SP 500-235, McCabe | spine | McCabe complexity over the limit, counted exactly like ESLint's core `complexity`. |
 | [`cognitive-complexity`](packages/eslint-plugin-mission-adjacent/docs/rules/cognitive-complexity.md) | Campbell, not a safety standard | spine | Nesting-weighted complexity over Sonar's 15. |
+| [`require-disable-reason`](packages/eslint-plugin-mission-adjacent/docs/rules/require-disable-reason.md) | Mine, like Go's nolintlint | spine | An `eslint-disable` or inline rule config that names no rule or gives no reason after ` -- `, so nobody can switch a rule off without saying why. |
 | [`must-use-result`](packages/eslint-plugin-mission-adjacent/docs/rules/must-use-result.md) | JSF AV 115, AUTOSAR A0-1-2, Power of 10 rule 7 | default | A dropped `Result`. `void` says you meant it. |
 | [`require-using`](packages/eslint-plugin-mission-adjacent/docs/rules/require-using.md) | AUTOSAR A18-5-2, JPL D-60411 rule 9, stretched | default | A disposable local that nothing releases or hands on. `using` releases it. |
 | [`no-weak-random`](packages/eslint-plugin-mission-adjacent/docs/rules/no-weak-random.md) | GLI-19 §5.3.1, NV TS1 §1.400(2)(b), 25 CFR 547.14(c)(1) | gaming | Reading `Math.random`. A proxy: it can't tell outcome code from UI code. |

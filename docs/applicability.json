@@ -2271,6 +2271,7 @@
     "golangci-lint/rowserrcheck": "Mine, same as bodyclose. `rows.Err()` is the only place an error mid-iteration shows up.",
     "golangci-lint/sqlclosecheck": "Mine, same as bodyclose. Rows and statements left open hold a database connection.",
     "mission-adjacent/cognitive-complexity": "Campbell's Cognitive Complexity, with Sonar's default of 15. No safety standard defines it. It ships because plain cyclomatic complexity can't tell a flat run of defaults from real nesting, and the message says whose number it is.",
+    "mission-adjacent/require-disable-reason": "Mine. A disable comment or inline rule config has to name its rules and say why after ` -- `, so a reviewer can tell what was waved through. The same as golangci-lint/nolintlint with require-specific and require-explanation.",
     "squawk/adding-required-field": "squawk's default. A new NOT NULL column with no default fails on a table with rows, and old code's inserts fail once it's there. Postgres reports both, but no manual page says to avoid it.",
     "squawk/ban-alter-identity": "Not in the manual. It's a deploy rule: code that's still running inserts the way it did before, and changing identity can make those inserts fail. squawk's default.",
     "squawk/ban-drop-column": "Not in the manual. It's a deploy rule: code that's still running still reads the column, and the data doesn't come back. squawk's default.",

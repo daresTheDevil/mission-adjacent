@@ -6,6 +6,7 @@ import { noModuloBias } from './rules/no-modulo-bias.js';
 import { noUnboundedRecursion } from './rules/no-unbounded-recursion.js';
 import { noWeakRandom } from './rules/no-weak-random.js';
 import { requireAssertionDensity } from './rules/require-assertion-density.js';
+import { requireDisableReason } from './rules/require-disable-reason.js';
 import { requireUsing } from './rules/require-using.js';
 
 export const rules = {
@@ -17,6 +18,7 @@ export const rules = {
   'no-unbounded-recursion': noUnboundedRecursion,
   'no-weak-random': noWeakRandom,
   'require-assertion-density': requireAssertionDensity,
+  'require-disable-reason': requireDisableReason,
   'require-using': requireUsing,
 };
 

@@ -40,7 +40,7 @@ export default [
 `must-use-result` and `require-using` only run on TypeScript files. For files no
 tsconfig includes, use `untyped` below.
 
-`spine` is the five plugin rules that work on syntax alone, with their own parser
+`spine` is the six plugin rules that work on syntax alone, with their own parser
 setup. No tsconfig needed:
 
 ```js

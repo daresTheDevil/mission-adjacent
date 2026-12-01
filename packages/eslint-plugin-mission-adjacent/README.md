@@ -17,7 +17,7 @@ gaming standards and are opt-in.
 Each rule has a doc in [`docs/rules/`](docs/rules/) with what it flags, where the
 idea comes from, and what it misses.
 
-These five work on syntax alone:
+These six work on syntax alone:
 
 | Rule | Comes from | What it flags |
 |---|---|---|
@@ -26,6 +26,7 @@ These five work on syntax alone:
 | [`no-unbounded-recursion`](docs/rules/no-unbounded-recursion.md) | Power of 10 rule 1, JSF AV 119, AUTOSAR A7-5-2 | A function or arrow that calls itself before any guard. A proxy for unbounded stack. |
 | [`cyclomatic-complexity`](docs/rules/cyclomatic-complexity.md) | JSF AV 3, NASA SWE-220, NIST SP 500-235 | McCabe complexity over the limit, counted exactly like core `complexity`. |
 | [`cognitive-complexity`](docs/rules/cognitive-complexity.md) | Campbell, not a safety standard | Nesting-weighted complexity over Sonar's 15. |
+| [`require-disable-reason`](docs/rules/require-disable-reason.md) | Mine, like Go's nolintlint | An `eslint-disable` or inline rule config that names no rule or gives no reason after ` -- `. |
 
 These two need type information:
 
