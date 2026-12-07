@@ -1732,15 +1732,30 @@ package sample
 import (
 	"crypto/rand"
 	"encoding/binary"
+	"math/bits"
 )
 
-const sides = 6
+// Deal takes strong bits and then biases them with %. The first cards come up
+// more often unless len(deck) divides 2^32.
+func Deal(deck []string) string {
+	var b [4]byte
+	_, _ = rand.Read(b[:])
+	return deck[int(binary.BigEndian.Uint32(b[:]))%len(deck)]
+}
 
-// Roll takes strong bits and then biases them with %.
-func Roll() uint64 {
+// Scale is multiply-shift without rejection. Same bias as %.
+func Scale(n uint32) uint32 {
+	var b [4]byte
+	_, _ = rand.Read(b[:])
+	return uint32((uint64(binary.BigEndian.Uint32(b[:])) * uint64(n)) >> 32)
+}
+
+// Scale64 is the 64-bit multiply-shift.
+func Scale64(n uint64) uint64 {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
-	return binary.BigEndian.Uint64(b[:])%sides + 1
+	hi, _ := bits.Mul64(binary.BigEndian.Uint64(b[:]), n)
+	return hi
 }
 ```
 
@@ -1752,10 +1767,14 @@ package sample
 
 import (
 	"crypto/rand"
+	"encoding/binary"
 	"math/big"
 )
 
-const sides = 6
+const (
+	sides    = 6
+	wordSize = 4
+)
 
 // Roll draws from the OS CSPRNG, without bias.
 func Roll() (int64, error) {
@@ -1764,6 +1783,12 @@ func Roll() (int64, error) {
 		return 0, err
 	}
 	return n.Int64() + 1, nil
+}
+
+// HeaderLen decodes a length counted in 4-byte words. A * on decoded bits is
+// protocol math, not a range.
+func HeaderLen(hdr []byte) uint32 {
+	return binary.BigEndian.Uint32(hdr) * wordSize
 }
 ```
 
@@ -1775,6 +1800,10 @@ golangci-lint says:
 
 ```text
 bad.go:14: ruleguard: noModuloBias: biased unless n divides the range, use
+  crypto/rand.Int (25 CFR 547.14(f)) (gocritic)
+bad.go:21: ruleguard: noModuloBias: biased unless n divides the range, use
+  crypto/rand.Int (25 CFR 547.14(f)) (gocritic)
+bad.go:28: ruleguard: noModuloBias: biased unless n divides the range, use
   crypto/rand.Int (25 CFR 547.14(f)) (gocritic)
 ```
 

@@ -1835,7 +1835,7 @@
       },
       "go": {
         "applies": "yes",
-        "why": "x % n on random bits is biased unless n divides the range. noModuloBias flags % and * applied straight to binary.*.Uint16, Uint32 or Uint64. Bits that go through a variable get past it, and it also fires on bits that aren't random, like a hash. crypto/rand.Int returns \"a uniform random value in [0, max)\". Review still checks: \"Ranges come from crypto/rand.Int, not % or * on random bytes.\"",
+        "why": "x % n on random bits is biased unless n divides the range. noModuloBias flags % on binary.*.Uint16, Uint32 or Uint64, with or without an integer conversion around the bits, 32-bit multiply-shift, and bits.Mul64. Bits that go through a variable get past it, and it also fires on bits that aren't random, like a hash. crypto/rand.Int returns \"a uniform random value in [0, max)\". Review still checks: \"Ranges come from crypto/rand.Int, not % or multiply-shift on random bytes.\"",
         "enforcedBy": [
           {
             "tool": "golangci-lint",

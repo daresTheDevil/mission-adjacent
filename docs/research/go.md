@@ -109,7 +109,7 @@ Gaming layer rows:
 | Rule | Go applies | Enforced by | Check |
 |---|---|---|---|
 | RNG-1 | Yes. | gosec G404 (gaming)<br>ruleguard rule for the sources G404 misses (gaming, new) | proxy. G404 is a call list ([rand.go](https://github.com/securego/gosec/blob/v2.29.0/rules/rand.go)). It flags `rand.New` but not `rand.NewChaCha8(seed).Uint64()` or `rand.NewSource(1).Int63()`, seen. Misses third-party PRNGs. |
-| RNG-2 | Yes. | ruleguard modulo-bias rule (gaming, new) | proxy. Flags `%` and `*` applied straight to `binary.*.Uint{16,32,64}(b)`, seen. Bits passed through a variable get past it, same as TS. The fix is `crypto/rand.Int`, "a uniform random value in [0, max)" ([crypto/rand](https://pkg.go.dev/crypto/rand#Int)). |
+| RNG-2 | Yes. | ruleguard modulo-bias rule (gaming, new) | proxy. Flags `%` on `binary.*.Uint{16,32,64}(b)`, also inside an integer conversion, 32-bit multiply-shift and `bits.Mul64`, seen. A plain `*` was dropped on 2026-12-07: it fired on protocol decoding, and a wrapping multiply never maps into a range anyway. Bits passed through a variable get past it, same as TS. The fix is `crypto/rand.Int`, "a uniform random value in [0, max)" ([crypto/rand](https://pkg.go.dev/crypto/rand#Int)). |
 | RNG-3 | Yes. | nothing | none. Same review wording as TS. |
 | RNG-4, RNG-5, MONEY-4, LOG-1, LOG-3, DATA-2 | Yes. | nothing | none. The TS review wording carries over unchanged. |
 | MONEY-1 | Yes. | nothing | none. gaming-standards.md says proxy with forbidigo on `float32`/`float64`. forbidigo does flag `float64` in signatures and conversions, seen. But "money packages" is per repo, and repo-wide it fires on every float. I'd ship none and document the snippet. |
