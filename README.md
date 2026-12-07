@@ -384,6 +384,7 @@ The rest of the repo:
   `scripts/check-go-freeze.sh` goes into Go repos and fails CI when the freeze
   commit moves.
   `scripts/build-release.sh <tag> <dir>` builds the folder a release uploads.
+  It refuses unless HEAD is the tag and nothing has changed.
 - `docs/research/`: what I read for each stack and layer, with dates and page
   numbers.
 

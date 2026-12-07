@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Builds everything a GitHub release carries, flat in one folder.
 #
-#   scripts/build-release.sh <tag> <out-dir>
+#   scripts/build-release.sh [--unreleased] <tag> <out-dir>
 #
 # install.sh --from <out-dir> installs from that folder without gh, which is
-# how CI tests the installer. The tag has to match the packages' version.
+# how CI tests the installer. The tag has to match the packages' version, and
+# HEAD has to be the tag with nothing changed. --unreleased skips that, so the
+# installer tests can build whatever is checked out.
 set -euo pipefail
 
 die() {
@@ -12,7 +14,13 @@ die() {
   exit 1
 }
 
-[ $# -eq 2 ] || die "usage: scripts/build-release.sh <tag> <out-dir>"
+usage="usage: scripts/build-release.sh [--unreleased] <tag> <out-dir>"
+unreleased=false
+if [ "${1:-}" = --unreleased ]; then
+  unreleased=true
+  shift
+fi
+[ $# -eq 2 ] || die "$usage"
 tag=$1
 out=$2
 
@@ -24,6 +32,14 @@ version=$(node -p "require('$plugin_dir/package.json').version")
 config_version=$(node -p "require('$config_dir/package.json').version")
 [ "$config_version" = "$version" ] || die "plugin is $version but config is $config_version"
 [ "$tag" = "v$version" ] || die "tag $tag doesn't match the package version $version"
+
+# A release is the tagged commit as it is. Anything else ships code no tag points at.
+if ! $unreleased; then
+  [ -z "$(git -C "$root" status --porcelain --untracked-files=all --ignore-submodules=none)" ] ||
+    die "the working tree has changes. Build a release from the tagged commit with nothing changed"
+  tagged=$(git -C "$root" rev-parse --verify --quiet "$tag^{commit}") || die "there's no tag $tag. Tag HEAD first"
+  [ "$tagged" = "$(git -C "$root" rev-parse HEAD)" ] || die "HEAD isn't $tag. Check out the tag and rerun"
+fi
 
 mkdir -p "$out"
 [ -z "$(ls -A "$out")" ] || die "$out isn't empty"

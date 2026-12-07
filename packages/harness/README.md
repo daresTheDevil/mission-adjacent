@@ -76,12 +76,13 @@ which needs Go 1.26 or later and the module proxy.
 pnpm --filter harness test:install
 ```
 
-Builds a release folder with `scripts/build-release.sh` and runs
+Builds a release folder with `scripts/build-release.sh --unreleased` and runs
 `scripts/install.sh --from` it into scratch git repos: new repos at both rigors,
 the gaming layer at both, a rerun that keeps a hand-set rigor or a stamped
 layer, an existing repo whose violations get frozen, Go modules (vendored,
 tidied, frozen, with the gaming layer, moved out of an old `vendor/` install),
-and every failure path, each checked to leave the repo as it was. Repos with a
+and every failure path, each checked to leave the repo as it was. It also runs
+`build-release.sh` without the flag in a clone, tagged and not. Repos with a
 `package.json` get `pnpm install`, so it needs the network, and the Go cases
 need Go 1.26 or later. `pnpm test` leaves it out.
 

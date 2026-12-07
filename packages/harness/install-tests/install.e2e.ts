@@ -22,7 +22,7 @@ let release = '';
 
 beforeAll(() => {
   release = join(mkdtempSync(join(tmpdir(), 'ma-release-')), 'release');
-  execFileSync(join(ROOT, 'scripts/build-release.sh'), [TAG, release], { stdio: 'pipe' });
+  execFileSync(join(ROOT, 'scripts/build-release.sh'), ['--unreleased', TAG, release], { stdio: 'pipe' });
 });
 
 interface Run {
@@ -914,5 +914,50 @@ describe('the edits to package.json and pnpm-workspace.yaml', () => {
     const pkg = read(dir, 'package.json');
     expect(pkg.startsWith('\uFEFF{')).toBe(true);
     expect(pkg).toContain('"eslint-config-mission-adjacent": "file:mission-adjacent/');
+  });
+});
+
+describe('build-release.sh', () => {
+  /** A clone of this repo with the scripts as they are now, committed, and no tags. */
+  function clone(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'ma-clone-'));
+    git(dir, 'clone', '-q', '--no-tags', ROOT, '.');
+    cpSync(join(ROOT, 'scripts'), join(dir, 'scripts'), { recursive: true });
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'scripts');
+    return dir;
+  }
+
+  function build(dir: string): Run {
+    return sh(dir, 'bash', ['scripts/build-release.sh', TAG, join(mkdtempSync(join(tmpdir(), 'ma-out-')), 'release')]);
+  }
+
+  it('refuses a tag that is not on HEAD', () => {
+    const dir = clone();
+    git(dir, 'tag', '-a', '-m', TAG, TAG);
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'after the tag');
+    const run = build(dir);
+    expect(run.status).not.toBe(0);
+    expect(run.out).toContain(`HEAD isn't ${TAG}`);
+  });
+
+  it('refuses a tree with changes, untracked files included', () => {
+    const dir = clone();
+    git(dir, 'tag', '-a', '-m', TAG, TAG);
+    writeFileSync(join(dir, 'stray.txt'), 'x\n');
+    const run = build(dir);
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/working tree has changes/);
+  });
+
+  // How a release is made: git tag -s on a clean main, then this.
+  it('builds right after the tag on a clean tree', () => {
+    const dir = clone();
+    const deps = sh(dir, 'pnpm', ['install', '--frozen-lockfile', '--offline']);
+    expect(deps.status, deps.out).toBe(0);
+    git(dir, 'tag', '-a', '-m', TAG, TAG);
+    const run = build(dir);
+    expect(run.status, run.out).toBe(0);
+    expect(run.out).toContain(`Built ${TAG}`);
   });
 });
