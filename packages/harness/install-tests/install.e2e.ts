@@ -721,6 +721,11 @@ describe('a failure changes nothing', () => {
     fails(scratch({ typescript: true }), ['--rigor', 'baseline', ...fromRelease()], /pnpm 9\.15\.9 is too old/, env);
   });
 
+  it('on pnpm 10.4, which ignores overrides in pnpm-workspace.yaml', () => {
+    const env = stubs({ pnpm: 'echo 10.4.1' });
+    fails(scratch({ typescript: true }), ['--rigor', 'baseline', ...fromRelease()], /pnpm 10\.4\.1 is too old\. It needs 10\.5 or later/, env);
+  });
+
   it('on an unknown --layer, naming the ones there are', () => {
     fails(scratch({ typescript: true }), ['--rigor', 'baseline', '--layer', 'poker', ...fromRelease()], /no layer poker\. It has: gaming/);
   });

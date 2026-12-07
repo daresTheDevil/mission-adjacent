@@ -219,8 +219,10 @@ if [ -f package.json ]; then
   command -v pnpm >/dev/null || die "found package.json but no pnpm on PATH"
   command -v node >/dev/null || die "found package.json but no node on PATH"
   pnpm_version=$(pnpm --version)
-  # pnpm 9 can't read overrides from pnpm-workspace.yaml, and 11 reads them nowhere else.
-  [ "${pnpm_version%%.*}" -ge 10 ] || die "pnpm $pnpm_version is too old. It needs 10 or later"
+  # pnpm before 10.5 ignores overrides in pnpm-workspace.yaml, and 11 reads them nowhere else.
+  IFS=. read -r pnpm_major pnpm_minor _ <<< "$pnpm_version"
+  [ "$pnpm_major" -gt 10 ] || { [ "$pnpm_major" -eq 10 ] && [ "$pnpm_minor" -ge 5 ]; } ||
+    die "pnpm $pnpm_version is too old. It needs 10.5 or later"
 fi
 
 golang=false

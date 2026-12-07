@@ -17,7 +17,7 @@ bash "$dir/install.sh" "$tag" --rigor baseline
 
 `--layer gaming` adds the gaming layer on top, at either rigor. Repeat `--layer` for more than one. The release lists the layers it has, and an unknown name is refused.
 
-It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs pnpm 10 or later. If there's a `go.mod` it needs Go 1.26 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
+It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs pnpm 10.5 or later. Earlier versions ignore overrides in `pnpm-workspace.yaml`. If there's a `go.mod` it needs Go 1.26 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
 
 What it writes:
 
