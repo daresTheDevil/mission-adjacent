@@ -81,10 +81,9 @@ function cognitiveComplexityOf(fnNode: TSESTree.Node): number {
     }
   }
 
-  // The easy one to get wrong. `else if` parses as an IfStatement sitting in
-  // the alternate slot. Send it through scoreIf and it gets charged as a fresh
-  // nested if, and a long ladder scores like a pyramid. Campbell charges it a
-  // flat 1.
+  // `else if` is an IfStatement in the alternate slot. Through scoreIf it would
+  // score as a fresh nested if, and a ladder would score like a pyramid.
+  // Campbell charges it a flat 1.
   function scoreAlternate(alternate: TSESTree.Node, nesting: number): void {
     total += 1;
     if (alternate.type === 'IfStatement') {

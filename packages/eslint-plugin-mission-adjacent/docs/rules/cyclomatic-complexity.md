@@ -20,4 +20,4 @@ JSF AV also lets a large dispatch `switch` through. This rule doesn't know which
 
 ## Why not ESLint's `complexity`
 
-Core counts the same nodes, but its message can't name where the number came from. This one names the standard the number came from, and stops naming it when the number isn't from one.
+Core counts the same nodes, but its message can't name where the number came from. This one names the standard the number came from, and stops naming it below 10, where no standard goes.

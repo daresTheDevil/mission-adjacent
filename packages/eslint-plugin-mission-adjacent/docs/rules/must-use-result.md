@@ -53,4 +53,4 @@ void save(row);
 
 ## Prior art
 
-[eslint-plugin-neverthrow](https://github.com/mdbetancourt/eslint-plugin-nevethrow) has a `must-use-result` rule for neverthrow's `Result`. It only knows that one library, and its last release was 1.1.4 in November 2021. This one works on any type you name.
+[eslint-plugin-neverthrow](https://github.com/mdbetancourt/eslint-plugin-neverthrow) has a `must-use-result` rule for neverthrow's `Result`. It only knows that one library, and its last release was 1.1.4 in November 2021. This one works on any type you name.

@@ -24,10 +24,8 @@ export interface TypeQueries {
    */
   producedTypeNames(expression: TSESTree.Expression): TypeNames[];
   /**
-   * Can this value be disposable? True if any member of its type, null and
-   * undefined aside, is assignable to the global `Disposable` or
-   * `AsyncDisposable`. Always false when the program's lib doesn't declare
-   * them.
+   * True if any non-null member of its type is assignable to the global
+   * `Disposable` or `AsyncDisposable`. False when the lib doesn't declare them.
    */
   isDisposable(expression: TSESTree.Expression, skip: (name: OwnedName) => boolean): boolean;
 }
@@ -69,6 +67,7 @@ function namesWithBases(checker: ts.TypeChecker, type: ts.Type): OwnedName[] {
         names.push({ name: symbol.getName(), fromNode: declaredByNode(symbol) });
       }
     }
+    // A generic like `Foo<T>` is a reference. Its target is the class or interface.
     const target = (next as ts.TypeReference).target ?? next;
     if (target.isClassOrInterface()) {
       pending.push(...(checker.getBaseTypes(target) ?? []));

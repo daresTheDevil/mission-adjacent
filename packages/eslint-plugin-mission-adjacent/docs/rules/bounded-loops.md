@@ -2,9 +2,9 @@
 
 Power of 10 rule 2: every loop has a fixed upper bound.
 
-ESLint can't prove a loop terminates. Nothing that only reads syntax can. So this flags the one shape that is infinite on its face: `while (true)` or `for (;;)` with no `break`, `return` or `throw` in the body.
+ESLint can't prove a loop terminates. Nothing that only reads syntax can. So this flags the one shape that is infinite on its face: `while (true)`, `do ... while (true)` or `for (;;)` with no `break`, `return` or `throw` in the body.
 
-So it's a proxy.
+It's a proxy.
 
 ## TypeScript
 

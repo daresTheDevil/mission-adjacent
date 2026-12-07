@@ -116,7 +116,7 @@ export const cyclomaticComplexity = createRule<Options, MessageIds>({
     },
     messages: {
       // Two violation messages on purpose. Only the first names a standard, and
-      // it only fires when the limit is one a standard actually published.
+      // only at a max of 10 or more, where some standard goes.
       tooComplex:
         'Cyclomatic complexity is {{complexity}}, limit is {{max}}. The default of 20 is JSF AV 3. Split the function. A flat dispatch switch is the one case JSF AV lets through, so disable the line for that and nothing else.',
       tooComplexOwnLimit:

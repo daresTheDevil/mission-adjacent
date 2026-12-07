@@ -43,11 +43,9 @@ export type Options = [
 export type MessageIds = 'notReleased' | 'releasedByHand';
 
 /**
- * Node's event-loop handles and streams. Handles are meant to outlive the
- * function that starts them, and `using` would close them when it returns.
- * Disposing a stream destroys it, and a write stream loses whatever hasn't
- * flushed. Only matched on types `@types/node` declares, so a `Server` of your
- * own still counts.
+ * Node's handles outlive the function that starts them on purpose, and
+ * disposing a stream destroys it. Only types `@types/node` declares, so a
+ * `Server` of your own still counts.
  */
 const NODE_HANDLES = new Set([
   'Timeout',

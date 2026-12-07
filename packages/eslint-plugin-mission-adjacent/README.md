@@ -1,7 +1,7 @@
 # eslint-plugin-mission-adjacent
 
 ESLint rules for TypeScript, drawn from safety-critical coding standards (Power
-of 10, JSF AV C++, AUTOSAR C++14, NUREG/CR-6463, JPL D-60411, NASA NPR 7150.2D).
+of 10, JSF AV C++, AUTOSAR C++14, JPL D-60411, NASA NPR 7150.2D, NIST SP 500-235).
 These are the rules `typescript-eslint` doesn't already have. Two more come from
 gaming standards and are opt-in.
 
@@ -22,7 +22,7 @@ These six work on syntax alone:
 | Rule | Comes from | What it flags |
 |---|---|---|
 | [`require-assertion-density`](docs/rules/require-assertion-density.md) | Power of 10 rule 5 | Functions over a few statements with fewer than two assertions. A throwing guard clause counts. |
-| [`bounded-loops`](docs/rules/bounded-loops.md) | Power of 10 rule 2 | `while (true)` and `for (;;)` with nothing that leaves the loop. A proxy: it can't prove a bound. |
+| [`bounded-loops`](docs/rules/bounded-loops.md) | Power of 10 rule 2 | `while (true)`, `do ... while (true)` and `for (;;)` with nothing that leaves the loop. A proxy: it can't prove a bound. |
 | [`no-unbounded-recursion`](docs/rules/no-unbounded-recursion.md) | Power of 10 rule 1, JSF AV 119, AUTOSAR A7-5-2 | A function or arrow that calls itself before any guard. A proxy for unbounded stack. |
 | [`cyclomatic-complexity`](docs/rules/cyclomatic-complexity.md) | JSF AV 3, NASA SWE-220, NIST SP 500-235 | McCabe complexity over the limit, counted exactly like core `complexity`. |
 | [`cognitive-complexity`](docs/rules/cognitive-complexity.md) | Campbell, not a safety standard | Nesting-weighted complexity over Sonar's 15. |
@@ -62,7 +62,7 @@ packed plugin and config into your repo. See the
 You want [`eslint-config-mission-adjacent`](../eslint-config-mission-adjacent)
 too. It turns these on and sets up the parser.
 
-Needs `eslint` 8.57 or later and `typescript` >=5.4.0 <6.1.0.
+Needs `eslint` 8.57 to 10.x and `typescript` >=5.4.0 <6.1.0.
 
 ## License
 

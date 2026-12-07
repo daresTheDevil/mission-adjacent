@@ -21,6 +21,7 @@ export type Options = [Record<string, never>];
 export type MessageIds = 'moduloBias' | 'floorBias';
 
 const RANDOM_CALLS = new Set(['getRandomValues', 'randomBytes']);
+// Node spells these both ways. readUint32BE is an alias of readUInt32BE.
 const BUFFER_READ = /^read(UInt|Uint|BigUInt64|BigUint64)/;
 const ARITHMETIC = new Set(['+', '-', '*', '/', '**', '|', '&', '^', '<<', '>>', '>>>']);
 // A const chain longer than this is followed no further. Mine, not a source's.
