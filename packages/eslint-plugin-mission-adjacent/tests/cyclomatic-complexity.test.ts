@@ -195,3 +195,16 @@ describe('cyclomatic-complexity invariants', () => {
     },
   );
 });
+
+describe('cyclomatic-complexity on a huge array literal', () => {
+  // Spreading this many children into one push() call overflows the stack.
+  it('counts it without a RangeError', () => {
+    const items = Array.from({ length: 200_000 }, () => '0').join(',');
+    const code = `function table() { return [${items}]; }`;
+    const messages = new TSESLint.Linter().verify(code, {
+      plugins: { 'mission-adjacent': { rules: { 'cyclomatic-complexity': cyclomaticComplexity } } },
+      rules: { 'mission-adjacent/cyclomatic-complexity': 'error' },
+    });
+    expect(messages).toEqual([]);
+  });
+});

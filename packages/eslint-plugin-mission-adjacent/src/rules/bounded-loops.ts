@@ -123,7 +123,10 @@ function hasEscape(loop: TSESTree.Node, body: TSESTree.Statement): boolean {
     if (leavesLoop(frame.node, frame, own)) {
       return true;
     }
-    stack.push(...childFrames(frame));
+    // One push per child. Spreading a 100k-statement body overflows the call stack.
+    for (const child of childFrames(frame)) {
+      stack.push(child);
+    }
   }
   return false;
 }

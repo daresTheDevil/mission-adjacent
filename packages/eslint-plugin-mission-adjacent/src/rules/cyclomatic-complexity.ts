@@ -100,7 +100,10 @@ function complexityOf(unit: TSESTree.Node): number {
     if (addsBranch(node)) {
       complexity += 1;
     }
-    stack.push(...childrenInUnit(node));
+    // One push per child. Spreading a 100k-element array literal overflows the call stack.
+    for (const child of childrenInUnit(node)) {
+      stack.push(child);
+    }
   }
 
   return complexity;

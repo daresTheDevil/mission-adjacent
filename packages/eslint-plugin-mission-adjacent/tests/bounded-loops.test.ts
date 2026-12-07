@@ -194,3 +194,16 @@ describe('bounded-loops invariants', () => {
     },
   );
 });
+
+describe('bounded-loops on a huge loop body', () => {
+  // Spreading this many children into one push() call overflows the stack.
+  it('reads it without a RangeError', () => {
+    const body = Array.from({ length: 200_000 }, () => 'step();').join('\n');
+    const code = `while (true) {\n${body}\n}`;
+    const messages = new TSESLint.Linter().verify(code, {
+      plugins: { 'mission-adjacent': { rules: { 'bounded-loops': boundedLoops } } },
+      rules: { 'mission-adjacent/bounded-loops': 'error' },
+    });
+    expect(messages.map((m) => m.ruleId)).toEqual(['mission-adjacent/bounded-loops']);
+  });
+});
