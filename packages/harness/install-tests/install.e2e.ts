@@ -891,6 +891,20 @@ describe('a Go workspace', () => {
     const lint = sh(dir, 'sh', ['-c', command], goEnv());
     expect(lint.status, lint.out).toBe(0);
   });
+
+  // go mod vendor refuses workspace mode, and with GOWORK=off it would replace
+  // the workspace's vendor/ with the module's.
+  it('that vendors is refused before anything is written', () => {
+    const dir = scratch({ files: { ...GO_MODULE, 'go.work': 'go 1.26\n\nuse (\n\t.\n\t./dep\n)\n' } });
+    const vendor = sh(dir, 'go', ['work', 'vendor'], goEnv());
+    expect(vendor.status, vendor.out).toBe(0);
+    commitAll(dir, 'vendor');
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/can't vendor .* inside a Go workspace/);
+    expectUntouched(dir, head);
+  });
 });
 
 describe('the edits to package.json and pnpm-workspace.yaml', () => {

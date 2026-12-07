@@ -137,7 +137,7 @@ With a `go.mod` at the root, the installer writes the Go files above and builds 
 env GOWORK=off go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...
 ```
 
-`GOWORK=off` is there because a `go.work` in the repo or any folder above it turns on workspace mode, and go run refuses `-modfile` there. So this lints the root module only. Other modules in your `go.work`, and any subfolder with its own `go.mod`, aren't linted.
+`GOWORK=off` is there because a `go.work` in the repo or any folder above it turns on workspace mode, and go run refuses `-modfile` there. So this lints the root module only. Other modules in your `go.work`, and any subfolder with its own `go.mod`, aren't linted. A workspace that vendors is refused, since the installer can't vendor the dependency its rules add there. Install from a checkout with no `go.work`, then run `go work vendor` in the workspace.
 
 go run turns every failing exit into 1. golangci-lint's 1 means it found problems, and 3, 5 and 7 mean it broke, but they all come out as 1. The real code is on the `exit status N` line go run prints to stderr.
 

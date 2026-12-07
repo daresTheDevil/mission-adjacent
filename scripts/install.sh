@@ -82,6 +82,18 @@ check_golangci_config_is_ours() {
   fi
 }
 
+# The rules' dsl requirement has to be vendored. go mod vendor refuses workspace
+# mode, and with GOWORK=off it would replace the workspace's vendor/ with the module's.
+check_not_vendored_workspace() {
+  local work_file
+  work_file=$(go env GOWORK) || die "go env GOWORK failed"
+  case $work_file in
+    '' | off) return 0 ;;
+  esac
+  [ ! -f vendor/modules.txt ] ||
+    die "this module vendors inside a Go workspace ($work_file), and the installer can't vendor the dependency its rules add inside a Go workspace. Run it from a checkout with no go.work in it or above it, commit, then run go work vendor in the workspace"
+}
+
 # The commit golangci-lint diffs against, so only lines changed since then are
 # linted. The first Go install pins HEAD. Reruns keep it, since moving it
 # freezes whatever changed in between.
@@ -240,6 +252,7 @@ if [ -f go.mod ]; then
   command -v go >/dev/null || die "found go.mod but no go on PATH"
   check_go_version "$(go env GOVERSION)"
   check_golangci_config_is_ours
+  check_not_vendored_workspace
   go_from=$(go_freeze_commit)
 fi
 
