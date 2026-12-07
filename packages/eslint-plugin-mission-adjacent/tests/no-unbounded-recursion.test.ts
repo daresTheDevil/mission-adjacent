@@ -10,6 +10,7 @@ const ruleTester = new RuleTester();
 
 ruleTester.run('no-unbounded-recursion', noUnboundedRecursion, {
   valid: [
+    'let later; later = (n) => { if (n === 0) return; later(n - 1); };',
     // Non-recursive function: nothing to flag.
     'function add(a, b) { return a + b; }',
     // Recursion with a leading if-guard.
@@ -71,6 +72,15 @@ ruleTester.run('no-unbounded-recursion', noUnboundedRecursion, {
     'const retry = (retry) => retry();',
   ],
   invalid: [
+    // Assigned rather than declared. The name is still the variable's.
+    {
+      code: 'let later; later = () => later();',
+      errors: [{ messageId: 'unboundedRecursion', data: { name: 'later' } }],
+    },
+    {
+      code: 'let later; later = function () { later(); };',
+      errors: [{ messageId: 'unboundedRecursion', data: { name: 'later' } }],
+    },
     // A loop with no guard inside is passed over.
     {
       code: `function sum(xs, n) {

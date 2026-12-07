@@ -36,6 +36,14 @@ export function functionName(node: FunctionNode): TSESTree.Identifier | null {
   ) {
     return parent.id;
   }
+  if (
+    parent.type === 'AssignmentExpression' &&
+    parent.operator === '=' &&
+    parent.right === node &&
+    parent.left.type === 'Identifier'
+  ) {
+    return parent.left;
+  }
   return null;
 }
 
@@ -52,9 +60,11 @@ export function selfCalls(
   if (name === null) {
     return calls;
   }
-  const variable = sourceCode
-    .getDeclaredVariables(name.parent)
-    .find((candidate) => candidate.name === name.name);
+  // An assignment declares nothing, so `later = () => later()` looks the name up instead.
+  const variable =
+    name.parent.type === 'AssignmentExpression'
+      ? ASTUtils.findVariable(sourceCode.getScope(name), name)
+      : sourceCode.getDeclaredVariables(name.parent).find((candidate) => candidate.name === name.name);
   const [start, end] = node.range;
   for (const { identifier } of variable?.references ?? []) {
     const call = identifier.parent;

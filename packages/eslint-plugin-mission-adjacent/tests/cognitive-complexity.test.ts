@@ -147,6 +147,7 @@ function make(flag) {
   it('charges direct recursion once', () => {
     expect(score('function fact(n) { return n <= 1 ? 1 : n * fact(n - 1) * fact(0); }')).toBe(2);
     expect(score('const fact = (n) => (n <= 1 ? 1 : n * fact(n - 1));')).toBe(2);
+    expect(score('let fact; fact = (n) => (n <= 1 ? 1 : n * fact(n - 1));')).toBe(2);
   });
 
   it('does not mistake a shadowing parameter for recursion', () => {
