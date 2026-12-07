@@ -1,3 +1,8 @@
+// Copyright (c) 2026 David Kay
+// SPDX-License-Identifier: MIT
+// https://github.com/daresTheDevil/mission-adjacent/blob/main/LICENSE
+// Building this makes a GPL-3.0 golangci-lint binary. Don't give it to anyone.
+
 // mission-adjacent golangci-lint
 // golangci-lint's own main plus the analyzers next to it. The installer copies
 // this folder to mission-adjacent/_lint/. The go command skips _ folders in

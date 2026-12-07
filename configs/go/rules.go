@@ -1,3 +1,7 @@
+// Copyright (c) 2026 David Kay
+// SPDX-License-Identifier: MIT
+// https://github.com/daresTheDevil/mission-adjacent/blob/main/LICENSE
+
 //go:build ruleguard
 
 // mission-adjacent ruleguard rules
