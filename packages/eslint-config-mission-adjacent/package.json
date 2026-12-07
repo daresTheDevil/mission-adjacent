@@ -1,6 +1,6 @@
 {
   "name": "eslint-config-mission-adjacent",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "ESLint flat config and tsconfig preset: typescript-eslint's strictest preset, complexity limits with a source, and the mission-adjacent rules. Expect hundreds of reports on old code. Freeze them. Not certified for safety-critical use.",
   "keywords": [
     "eslint",

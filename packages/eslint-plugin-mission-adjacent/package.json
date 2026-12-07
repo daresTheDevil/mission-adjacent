@@ -1,6 +1,6 @@
 {
   "name": "eslint-plugin-mission-adjacent",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "ESLint rules, mostly from NASA/JPL, F-35 and automotive coding standards, ported to TypeScript, which none of them had in mind. Not certified for safety-critical use.",
   "keywords": [
     "eslint",
