@@ -1,0 +1,13 @@
+# Keeps the pinned action hashes in ci.yml current. A week's wait first, so a
+# hijacked release has time to get caught before it lands here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
