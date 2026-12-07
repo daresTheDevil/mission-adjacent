@@ -162,3 +162,23 @@ describe('require-using invariants', () => {
     },
   );
 });
+
+describe('require-using at module level', () => {
+  // Blocks, a namespace and a static block at the top of a file are still
+  // module level. Nothing between them and Program is a function.
+  const cases = [
+    `for (const p of ['a']) { const h = open(p); h.read(); }`,
+    `for (const p of ['a']) { const c = await connect(); console.log(await c.query(p)); }`,
+    `if (registry.current === null) { const h = open('a'); h.read(); }`,
+    `{ const h = open('a'); h.read(); }`,
+    `switch (registry.current) { case null: { const h = open('a'); h.read(); } }`,
+    `namespace N { const h = open('a'); h.read(); }`,
+    `class C { static { const h = open('a'); h.read(); } }`,
+  ];
+  const lint = (code: string): unknown[] =>
+    reportsFor('require-using', requireUsing, `${DECLS} export {};\n${code}`);
+
+  it.each(cases)('does not crash on %s', (code) => {
+    expect(() => lint(code)).not.toThrow();
+  });
+});

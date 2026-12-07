@@ -107,7 +107,7 @@ function valueOf(id: TSESTree.Node): TSESTree.Node {
   let node = id;
   for (;;) {
     const parent = node.parent;
-    if (parent === undefined) {
+    if (parent == null) {
       return node;
     }
     const passesThrough =
@@ -136,7 +136,7 @@ function isSymbolDispose(node: TSESTree.Expression): boolean {
 function handsOff(id: TSESTree.Identifier | TSESTree.JSXIdentifier): boolean {
   const value = valueOf(id);
   const parent = value.parent;
-  if (parent === undefined) {
+  if (parent == null) {
     return false;
   }
   switch (parent.type) {
@@ -166,7 +166,7 @@ function handsOff(id: TSESTree.Identifier | TSESTree.JSXIdentifier): boolean {
 
 function insideFinally(node: TSESTree.Node): boolean {
   let child: TSESTree.Node = node;
-  for (let parent = node.parent; parent !== undefined; parent = parent.parent) {
+  for (let parent = node.parent; parent != null; parent = parent.parent) {
     if (parent.type === 'TryStatement' && parent.finalizer === child) {
       return true;
     }
