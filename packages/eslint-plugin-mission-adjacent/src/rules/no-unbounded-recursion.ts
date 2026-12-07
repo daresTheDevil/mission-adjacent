@@ -120,7 +120,7 @@ export const noUnboundedRecursion = createRule<[], MessageIds>({
     },
     messages: {
       unboundedRecursion:
-        "'{{name}}' calls itself before any if, return or throw. With no base case in sight, the stack depth is anyone's guess. Add a guard, or disable this line and state the bound.",
+        "'{{name}}' calls itself before any if, switch, return or throw. With no base case in sight, the stack depth is anyone's guess. Add a guard, or disable this line and state the bound.",
     },
     schema: [],
   },
