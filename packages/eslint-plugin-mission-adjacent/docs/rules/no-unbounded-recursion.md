@@ -4,6 +4,8 @@ Power of 10 rule 1 and AUTOSAR A7-5-2 ban recursion outright, direct or indirect
 
 I don't ban it. Recursion with a base case is ordinary TypeScript. This flags a function that calls itself before any `if`, `switch`, `throw` or plain `return` in its body, which is what recursion with no base case looks like. `return n * f(n - 1)` with nothing before it counts as unguarded. A self-call on the right of `&&`, `||` or `??` (or `&&=`, `||=`, `??=`) or in a branch of `?:` counts as guarded, and so does one after a loop or block with a guard inside. The name is the function's own or the variable it's assigned to, so arrow functions count. A parameter that shadows that name is a different variable, and calling it isn't recursion.
 
+An async function that calls itself after an `await`, like a polling loop, gets flagged too. The stack survives. The loop still never ends.
+
 ## TypeScript
 
 <table>

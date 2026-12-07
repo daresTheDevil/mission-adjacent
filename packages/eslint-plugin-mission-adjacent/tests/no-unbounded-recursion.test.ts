@@ -81,6 +81,11 @@ ruleTester.run('no-unbounded-recursion', noUnboundedRecursion, {
       code: 'let later; later = function () { later(); };',
       errors: [{ messageId: 'unboundedRecursion', data: { name: 'later' } }],
     },
+    // Async doesn't save it. The stack resets, the loop still never ends.
+    {
+      code: 'async function poll() { await sleep(1); poll(); }',
+      errors: [{ messageId: 'unboundedRecursion', data: { name: 'poll' } }],
+    },
     // A loop with no guard inside is passed over.
     {
       code: `function sum(xs, n) {
