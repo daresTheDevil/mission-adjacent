@@ -7,8 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
-Lint configs that push TypeScript, JavaScript, Vue and Postgres migrations as
-close to safety-critical coding standards as the tooling allows. ESLint rules and
+Lint configs that push TypeScript, JavaScript, Vue, Go and Postgres migrations
+as close to safety-critical coding standards as the tooling allows. ESLint rules and
 a config for the first three, squawk configs for Postgres, golangci-lint configs
 for Go. Python is planned and not built.
 
@@ -38,7 +38,7 @@ tool here can decide:
 | Rung | Who decides | Same answer every run? |
 |---|---|---|
 | Type system | `tsc` | yes, and it's a proof |
-| Lint | ESLint, squawk for SQL | yes |
+| Lint | ESLint, golangci-lint for Go, squawk for SQL | yes |
 | Property tests | fast-check and Vitest | yes, if you pin the seed |
 | Static analysis | dependency-cruiser | yes |
 | Review | a person | no |
@@ -49,6 +49,9 @@ Those are labeled proxies, everywhere they appear.
 `typescript-eslint` already covers most of the hygiene. The plugin adds rules it
 doesn't have. A couple exist elsewhere in other forms, and each rule's doc says
 where. The config layers them on `typescript-eslint`'s strictest preset.
+
+For Go, golangci-lint has most of the rules. This repo picks the linters and
+their limits, and adds a goto ban and a recursion ban it doesn't have.
 
 For Postgres, squawk already has the rules. What this repo adds is the choice of
 which ones run, and a row tying each one to the PostgreSQL manual or saying it's
@@ -81,9 +84,10 @@ ruleguard rules file, pins golangci-lint, and adds the rules' one dependency to
 `go.mod`. Nothing comes from npm. Download it outside the repo, since it refuses to run on a dirty tree.
 
 ```sh
+tag=$(gh release view --repo daresTheDevil/mission-adjacent --json tagName -q .tagName)
 dir=$(mktemp -d)
-gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern install.sh --dir "$dir"
-bash "$dir/install.sh" v0.1.0 --rigor baseline
+gh release download "$tag" --repo daresTheDevil/mission-adjacent --pattern install.sh --dir "$dir"
+bash "$dir/install.sh" "$tag" --rigor baseline
 ```
 
 It needs a clean git tree, `gh` logged in, pnpm 10 or later if there's a
@@ -257,10 +261,10 @@ RNG-1 is enforced by `no-weak-random` and RNG-2 by `no-modulo-bias`, and in Go b
 gosec G404 and three ruleguard rules. Most of the rest are review rows, with the
 wording a reviewer checks.
 
-Turn it on at install time. The release after v0.1.0 is the first with it:
+Turn it on at install time:
 
 ```sh
-bash "$dir/install.sh" v0.2.0 --rigor baseline --layer gaming
+bash "$dir/install.sh" "$tag" --rigor baseline --layer gaming
 ```
 
 That adds the config's `gaming` export to `mission-adjacent.eslint.mjs` and

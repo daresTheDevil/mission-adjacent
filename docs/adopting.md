@@ -7,14 +7,15 @@ Turn the default config on in a real repo and it will report hundreds of things.
 `install.sh` copies one tagged release into your repo. Run it from the repo root with a clean working tree, so the install is one diff you can read. Download it somewhere else, or the download itself dirties the tree:
 
 ```sh
+tag=$(gh release view --repo daresTheDevil/mission-adjacent --json tagName -q .tagName)
 dir=$(mktemp -d)
-gh release download v0.1.0 --repo daresTheDevil/mission-adjacent --pattern install.sh --dir "$dir"
-bash "$dir/install.sh" v0.1.0 --rigor baseline
+gh release download "$tag" --repo daresTheDevil/mission-adjacent --pattern install.sh --dir "$dir"
+bash "$dir/install.sh" "$tag" --rigor baseline
 ```
 
 `--rigor` is `baseline` or `strict`, and the first install needs it. Strict adds `loud` for TypeScript and two opt-in squawk bans for Postgres. There's no default. Pick one.
 
-`--layer gaming` adds the gaming layer on top, at either rigor. Repeat `--layer` for more than one. The release lists the layers it has, and an unknown name is refused. v0.1.0 has none.
+`--layer gaming` adds the gaming layer on top, at either rigor. Repeat `--layer` for more than one. The release lists the layers it has, and an unknown name is refused.
 
 It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs pnpm 10 or later. If there's a `go.mod` it needs Go 1.26 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
 
