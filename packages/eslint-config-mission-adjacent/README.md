@@ -1,8 +1,9 @@
 # eslint-config-mission-adjacent
 
 ESLint flat config for TypeScript. `typescript-eslint`'s strictest preset, the
-checks no preset turns on, and every rule in
-[`eslint-plugin-mission-adjacent`](../eslint-plugin-mission-adjacent).
+checks no preset turns on, and every core rule in
+[`eslint-plugin-mission-adjacent`](../eslint-plugin-mission-adjacent). The gaming
+rules wait in `gaming`.
 
 > **Not certified, validated, or fit for safety-critical, life-critical or
 > mission-critical use.** Don't use it where a failure can hurt someone. It
@@ -16,7 +17,7 @@ checks no preset turns on, and every rule in
 Not on npm. `install.sh` from a
 [release](https://github.com/daresTheDevil/mission-adjacent/releases) copies the
 packed plugin and config into your repo and writes `mission-adjacent.eslint.mjs`,
-which is the first example below. See the
+which is the first example below, plus `loud` at strict. See the
 [project README](https://github.com/daresTheDevil/mission-adjacent#install).
 
 ## Use
@@ -40,7 +41,7 @@ export default [
 `must-use-result` and `require-using` only run on TypeScript files. For files no
 tsconfig includes, use `untyped` below.
 
-`spine` is the six plugin rules that work on syntax alone, with their own parser
+`spine` is the six core plugin rules that work on syntax alone, with their own parser
 setup. No tsconfig needed:
 
 ```js
@@ -99,6 +100,19 @@ export default [
 ];
 ```
 
+## tsconfig
+
+What the compiler can check, it should. `eslint-config-mission-adjacent/tsconfig`
+turns on `strict` plus 11 checks it leaves out, like `noUncheckedIndexedAccess`
+and `exactOptionalPropertyTypes`. Extend it:
+
+```json
+{ "extends": "eslint-config-mission-adjacent/tsconfig" }
+```
+
+On an existing codebase, expect `exactOptionalPropertyTypes` alone to keep you busy
+for a while.
+
 ## Single exit
 
 Not shipped. Guard clauses are fine here, and most of the standards this draws on dropped the rule ([ADR 0006](https://github.com/daresTheDevil/mission-adjacent/blob/main/docs/adr/0006-single-exit-not-built.md)). If you're held to JSF AV 113 or MISRA C 15.5 anyway, core ESLint can do it:
@@ -109,6 +123,7 @@ import config from 'eslint-config-mission-adjacent';
 export default [
   ...config,
   {
+    languageOptions: { parserOptions: { projectService: true } },
     rules: {
       'no-restricted-syntax': ['error', {
         selector: 'ReturnStatement:not(:function > BlockStatement > ReturnStatement:last-child)',

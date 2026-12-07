@@ -4,9 +4,9 @@
  */
 declare module 'eslint-config-mission-adjacent' {
   import type { Linter } from 'eslint';
-  /** Recommended, strict-type-checked, the core rules and every plugin rule. */
+  /** Recommended, strict-type-checked, the core rules and every core plugin rule. */
   const config: Linter.Config[];
-  /** The plugin rules that work on syntax alone. */
+  /** The six core plugin rules that work on syntax alone. */
   export const spine: Linter.Config[];
   /** Rules that are right and will bury an existing codebase. */
   export const loud: Linter.Config[];

@@ -5,10 +5,10 @@
  * Six exports.
  *
  *   default  ESLint recommended, typescript-eslint strict-type-checked, a short
- *            list of core rules, and every mission-adjacent rule. Type-aware, so
+ *            list of core rules, and every core mission-adjacent rule. Type-aware, so
  *            it needs `parserOptions.projectService` and a tsconfig. Touches
  *            JavaScript and TypeScript files only.
- *   spine    The six mission-adjacent rules that run on syntax alone. No
+ *   spine    The six core mission-adjacent rules that run on syntax alone. No
  *            tsconfig needed. Start here if type-aware lint isn't wired up yet.
  *   loud     Stricter rules that report thousands of things on old code. Spread it
  *            after the default and adopt it behind bulk suppressions. See
@@ -20,7 +20,7 @@
  *   untyped  Turns off every rule that needs types. For files no tsconfig
  *            includes. Has no `files`, so wrap it in one that does.
  *   gaming   The gaming layer. Off unless you spread it after the rest. Rules
- *            only, no `files`, so it reaches .vue too. See ADR 0011.
+ *            only, no `files`, so it reaches .vue too.
  *
  * Not certified or validated for safety-critical use. See the README.
  */
@@ -183,6 +183,7 @@ export const vue = defineConfig({
     'mission-adjacent': plugin,
     '@typescript-eslint': tseslint.plugin,
   },
+  // typescript-eslint won't type a .vue file unless it knows the extension.
   languageOptions: { parserOptions: { extraFileExtensions: ['.vue'] } },
   rules: codeRules,
 });
@@ -195,8 +196,8 @@ for (const [name, rule] of Object.entries(missionAdjacent.rules)) {
   }
 }
 
-// typescript-eslint's disableTypeChecked only knows its own rules. Ours would
-// still ask for types and crash.
+// typescript-eslint's disableTypeChecked only knows its own rules. The plugin's
+// would still ask for types and crash.
 export const untyped = defineConfig(tseslint.configs.disableTypeChecked, {
   rules: typedPluginRules,
 });
