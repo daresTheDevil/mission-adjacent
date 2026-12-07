@@ -183,7 +183,7 @@ describe('a new repo', () => {
 
 describe('a pnpm 10 repo with overrides in package.json', () => {
   // pnpm 10 skips pnpm-workspace.yaml's overrides when package.json has its own.
-  it('adds ours next to them', () => {
+  it('adds the pins next to them', () => {
     const dir = scratch({
       typescript: true,
       pkg: { packageManager: 'pnpm@10.15.1', pnpm: { overrides: { 'is-number': '^7.0.0' } } },

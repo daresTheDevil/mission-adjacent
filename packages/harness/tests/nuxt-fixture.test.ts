@@ -27,7 +27,7 @@ const typed: Linter.Config = {
   languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: FIXTURE } },
 };
 
-// The repo's own setting. It goes after ours, the way adopting.md says.
+// The repo's own setting. It goes after the config, the way adopting.md says.
 const repoOverride: Linter.Config = {
   rules: { '@typescript-eslint/no-extraneous-class': 'off' },
 };
@@ -97,7 +97,7 @@ describe('the config in a Nuxt-shaped repo', () => {
     expect(rules(messagesFor(results, TEST_FILE))).not.toContain('mission-adjacent/must-use-result');
   });
 
-  it('keeps a rule the repo turned off after ours', async () => {
+  it('keeps a rule the repo turned off after the config', async () => {
     const found = rules(messagesFor(await lint(wired()), SERVER_FILE));
     expect(found).not.toContain('@typescript-eslint/no-extraneous-class');
   });

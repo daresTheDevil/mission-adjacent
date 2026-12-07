@@ -5,7 +5,7 @@
  * with `js.configs.recommended`, the baseline everyone already runs, and once
  * with `spine`. Layer samples in `samples/typescript-<layer>/` get `spine` plus
  * the layer instead. Every sample has to pass the baseline clean. A bad sample
- * has to fire its folder's rule, a good one has to leave ours silent. Exits 1 if
+ * has to fire its folder's rule, a good one has to leave the spine silent. Exits 1 if
  * any sample doesn't, so the day a rule stops firing, CI goes red.
  */
 import { readdirSync } from 'node:fs';
@@ -36,9 +36,9 @@ const FOLDERS: readonly { readonly dir: string; readonly config: Linter.Config[]
 interface VerifyResult {
   /** How many messages `js.configs.recommended` emitted. The baseline. */
   recommendedCount: number;
-  /** How many messages our config emitted. */
+  /** How many messages the spine, plus any layer, emitted. */
   oursCount: number;
-  /** The rule IDs ours fired (deduped, in first-seen order). */
+  /** The rule IDs it fired (deduped, in first-seen order). */
   oursRules: string[];
 }
 
@@ -47,8 +47,8 @@ interface VerifyResult {
  *
  * @param code the source snippet to lint
  * @param filename relative, since ESLint ignores files outside its cwd
- * @param config ours: the spine, or the spine plus a layer
- * @returns the message counts from each config and the rule IDs ours fired
+ * @param config the spine, or the spine plus a layer
+ * @returns the message counts from each config and the rule IDs the config fired
  */
 export function verifyExhibit(code: string, filename: string, config: Linter.Config[]): VerifyResult {
   const linter = new Linter();

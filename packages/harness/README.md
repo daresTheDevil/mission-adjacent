@@ -20,7 +20,8 @@ named without its `mission-adjacent/` prefix. Every rule folder needs a `bad.ts`
 can't be skipped quietly. A new folder is picked up on the next run.
 
 Layer samples live in `samples/typescript-<layer>/<rule>/`, same rules. They're
-linted with `spine` plus the layer's export, the way a repo spreads it. Go's are
+linted with `spine` plus the layer's export, the way a repo spreads it. A new
+layer folder isn't picked up by itself. Add it to `FOLDERS` in `verify-exhibits.ts`. Go's are
 in `samples/go-<layer>/`, under `verify:go`.
 
 ## `verify:postgres`
@@ -55,18 +56,19 @@ have to fire at both rigors with the layer and stay quiet without it. Every good
 sample has to stay quiet under all four configs.
 
 gocritic runs only ruleguard, so its folders are `ruleguard-<rule>`, one per
-function in `configs/go/rules.go`. Each rule's message has to start with its
+function in `configs/go/rules.go`, or `rules-gaming.go` for the layer. Each rule's message has to start with its
 name, or its sample can't tell it from the others.
 
 Each sample is copied into its own package in a scratch module, laid out the
 way the installer leaves a repo, so a bad and a good sample can't see each
-other. The lint cache is kept per version of `rules.go`, since golangci-lint's
+other. The lint cache is kept per version of the rules files, since golangci-lint's
 own cache doesn't notice it changing. It also fails when strict turns on a linter
 or rule with no folder, or a folder names something strict doesn't run.
 
 golangci-lint is pinned in `configs/go/golangci-lint.mod`. The scratch module
 gets `configs/go/lint/` as `mission-adjacent/_lint/`, golangci-lint's `main` plus
-the analyzers, built by `go run -mod=readonly -modfile=...` the first time, which needs Go 1.26 or later and the module proxy.
+the analyzers, built by `go run -mod=readonly -modfile=...` the first time,
+which needs Go 1.26 or later and the module proxy.
 
 ## `test:install`
 
@@ -77,9 +79,11 @@ pnpm --filter harness test:install
 Builds a release folder with `scripts/build-release.sh` and runs
 `scripts/install.sh --from` it into scratch git repos: new repos at both rigors,
 the gaming layer at both, a rerun that keeps a hand-set rigor or a stamped
-layer, an existing repo whose violations get frozen, and every failure path,
-each checked to leave the repo as it was. Runs
-`pnpm install` in each, so it needs the network. `pnpm test` leaves it out.
+layer, an existing repo whose violations get frozen, Go modules (vendored,
+tidied, frozen, with the gaming layer, moved out of an old `vendor/` install),
+and every failure path, each checked to leave the repo as it was. Repos with a
+`package.json` get `pnpm install`, so it needs the network, and the Go cases
+need Go 1.26 or later. `pnpm test` leaves it out.
 
 It doesn't cover the real `gh release download`. A stub `gh` only fails.
 
