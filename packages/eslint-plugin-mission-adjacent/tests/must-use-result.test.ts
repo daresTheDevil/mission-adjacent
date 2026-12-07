@@ -25,7 +25,7 @@ typedRuleTester().run('must-use-result', mustUseResult, {
     // Doesn't return a Result.
     `${DECLS} log('a'); count();`,
     // Unawaited is no-floating-promises' job, not this rule's.
-    `${DECLS} export function go(): void { void saveAsync('a'); }`,
+    `${DECLS} export function go(): void { saveAsync('a'); }`,
     `${DECLS} export async function go(): Promise<void> { const r = await saveAsync('a'); log(String(r.ok)); }`,
     {
       code: `

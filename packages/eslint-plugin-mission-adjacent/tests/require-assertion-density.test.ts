@@ -111,11 +111,8 @@ ruleTester.run('require-assertion-density', requireAssertionDensity, {
 });
 
 /**
- * Properties over generated inputs.
- *
- * RuleTester builds its own test suite and has to sit at the top level, so it
- * can't run inside a fast-check body. These go through ESLint's `Linter`
- * instead, which lints a string and hands back the messages.
+ * RuleTester has to sit at the top level, so it can't run inside a fast-check
+ * body. The properties go through `Linter` instead.
  */
 describe('require-assertion-density invariants', () => {
   const linter = new TSESLint.Linter();
@@ -126,7 +123,6 @@ describe('require-assertion-density invariants', () => {
     rules: { 'mission-adjacent/require-assertion-density': 'error' },
   };
 
-  /** Count rule violations in a code string. */
   function violations(code: string): number {
     return linter.verify(code, config).length;
   }
@@ -139,7 +135,6 @@ describe('require-assertion-density invariants', () => {
     return `function f() {\n  ${[...asserts, ...filler].join('\n  ')}\n}`;
   }
 
-  // At or above the default of 2, the rule never fires.
   test.prop([fc.integer({ min: 2, max: 30 })])(
     'never reports when assertions >= 2',
     (assertCount) => {
@@ -147,7 +142,6 @@ describe('require-assertion-density invariants', () => {
     },
   );
 
-  // Below it, the rule fires exactly once.
   test.prop([fc.integer({ min: 0, max: 1 })])(
     'reports exactly once when assertions < 2',
     (assertCount) => {

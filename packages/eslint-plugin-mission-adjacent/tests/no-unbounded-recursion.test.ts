@@ -29,8 +29,7 @@ ruleTester.run('no-unbounded-recursion', noUnboundedRecursion, {
      }`,
     // A member call that happens to share the name is not a self-call.
     `function process(items) {
-       const out = items.map((x) => x);
-       return out;
+       return items.process();
      }`,
     // Guarded by a return that isn't the self-call.
     `function search(tree, target) {
@@ -195,7 +194,6 @@ describe('no-unbounded-recursion invariants', () => {
     return `function f(n) {\n  f(n - 1);\n  ${filler}\n}`;
   }
 
-  // A leading guard always silences the rule, any body size.
   test.prop([fc.integer({ min: 0, max: 20 })])(
     'never reports when a base-case guard precedes the self-call',
     (fillerCount) => {
@@ -203,7 +201,6 @@ describe('no-unbounded-recursion invariants', () => {
     },
   );
 
-  // An unguarded self-call fires exactly once, any body size.
   test.prop([fc.integer({ min: 0, max: 20 })])(
     'always reports exactly once when no guard precedes the self-call',
     (fillerCount) => {

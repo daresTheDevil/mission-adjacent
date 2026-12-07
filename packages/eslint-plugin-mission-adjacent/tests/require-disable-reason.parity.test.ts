@@ -9,11 +9,9 @@ import { expect } from 'vitest';
 import { readDirectives } from '../src/rules/require-disable-reason.js';
 
 /**
- * The rule reads directive comments itself, because ESLint 8 has no API for
- * them. ESLint 10's SourceCode does. This holds the two to the same answer:
- * which comments are disables or inline rule configs, and what rule list and
- * reason each one has. `global` and `exported` are left out: neither side
- * treats them as disables, and a bad global would show up as a config problem.
+ * ESLint 8 has no API for directive comments, so the rule reads them itself.
+ * This holds it to ESLint 10's answer. `global` and `exported` are left out,
+ * since neither side treats them as disables.
  */
 
 interface Seen {

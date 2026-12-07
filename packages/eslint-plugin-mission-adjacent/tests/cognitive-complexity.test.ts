@@ -110,7 +110,7 @@ function trace(items, mode) {
     expect(flags(TRACE, 7)).toBe(false);
   });
 
-  // Campbell's own sumOfPrimes, which he scores 7. The +1 is `continue OUT`.
+  // sumOfPrimes from the paper, which the paper scores 7. The +1 is `continue OUT`.
   it('charges a labeled continue, as in the paper', () => {
     const code = `
 function sumOfPrimes(max) {
@@ -260,10 +260,9 @@ describe('cognitive-complexity invariants', () => {
     return `function f(o) { return ${ors}; }`;
   }
 
-  // The same chain with one operator flipped to `&&`. `&&` binds tighter, so
-  // `a || b && c || ...` is `a || (b && c) || ...`. The `||` run is still 1 and
-  // the `&&` is a new run, so the total is 2. Without this control, a metric
-  // that ignored logical operators altogether would pass the test above.
+  // One operator flipped to `&&`, which binds tighter, so it starts a second run
+  // and the total is 2. Without this control, a metric that ignored logical
+  // operators would pass the test above.
   function oneFlipChain(n: number): string {
     const ops = Array.from({ length: n }, (_, i) => `o.f${i}`);
     // || everywhere except one && at the second join.
@@ -284,11 +283,8 @@ describe('cognitive-complexity invariants', () => {
     return `function f(x) { ${body} }`;
   }
 
-  // The rule only reports a score above max and the lowest max is 1, so a score
-  // of exactly 1 can't be read off directly. So squeeze it from both sides. A
-  // same-operator chain of any length never flags at max 1, so it scores at
-  // most 1. The same chain with one operator flipped does flag at max 1, so the
-  // flip is worth a point and the operators are being counted.
+  // Only scores over max get reported and max can't go below 1, so pin the 1
+  // from both sides: the chain passes at max 1 and the one-flip chain fails.
   test.prop([fc.integer({ min: 3, max: 40 })])(
     'collapses a same-operator chain to the constant 1 (a single flip adds one point)',
     (n) => {
@@ -297,7 +293,6 @@ describe('cognitive-complexity invariants', () => {
     },
   );
 
-  // N nested ifs always cost more than N-1.
   test.prop([fc.integer({ min: 1, max: 10 })])(
     'charges strictly more for one more level of nesting',
     (n) => {
@@ -305,7 +300,6 @@ describe('cognitive-complexity invariants', () => {
     },
   );
 
-  // A function with no branches scores 0 and never flags.
   test.prop([fc.integer({ min: 1, max: 30 })])(
     'never flags a branchless function',
     (max) => {

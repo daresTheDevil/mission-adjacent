@@ -19,7 +19,7 @@ ruleTester.run('cyclomatic-complexity', cyclomaticComplexity, {
     {
       code: `function f(x) { return ${Array.from({ length: 19 }, (_, i) => `x === ${i} ? ${i} :`).join(' ')} -1; }`,
     },
-    // A dispatch switch under a custom lower limit.
+    // One branch, under a lower limit of 10.
     {
       code: 'function g(n) { if (n) return 1; return 0; }',
       options: [{ max: 10 }],
@@ -52,9 +52,8 @@ ruleTester.run('cyclomatic-complexity', cyclomaticComplexity, {
 });
 
 /**
- * The JSF AV citation goes with the verdict only when the limit is one a
- * standard published. Below 10 the message has to say the limit is the user's
- * own. It has to be in the violation message, because a warning can be
+ * The JSF AV citation goes with the verdict only at a max of 10 or more.
+ * Below 10 the message has to say the limit is the user's own. It has to be in the violation message, because a warning can be
  * switched off and the violation fires every time.
  */
 describe('cyclomatic-complexity citation in the message', () => {
@@ -180,7 +179,6 @@ describe('cyclomatic-complexity invariants', () => {
     return `function f(x) {\n  let y = 0;\n  ${body}\n  return y;\n}`;
   }
 
-  // A branchless function scores 1 and is never flagged.
   test.prop([fc.integer({ min: 10, max: 20 })])(
     'never flags a branchless function',
     (max) => {

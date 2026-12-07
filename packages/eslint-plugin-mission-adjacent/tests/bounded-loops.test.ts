@@ -180,7 +180,6 @@ describe('bounded-loops invariants', () => {
     return `while (true) {\n  ${body}\n}`;
   }
 
-  // A counted for-loop is never flagged.
   test.prop([fc.integer({ min: 0, max: 20 })])(
     'never reports a counted for-loop',
     (bodySize) => {
@@ -188,7 +187,6 @@ describe('bounded-loops invariants', () => {
     },
   );
 
-  // An escape-free while(true) is flagged exactly once.
   test.prop([fc.integer({ min: 0, max: 20 })])(
     'always reports an escape-free while(true) exactly once',
     (bodySize) => {
