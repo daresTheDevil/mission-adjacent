@@ -905,6 +905,28 @@ describe('a Go workspace', () => {
     expect(run.out).toMatch(/can't vendor .* inside a Go workspace/);
     expectUntouched(dir, head);
   });
+
+  // Nothing to vendor when go.mod already has the rules' requirement.
+  it('that vendors and already requires the dsl installs', () => {
+    const sums = read(release, 'golangci-lint.sum')
+      .split('\n')
+      .filter((line) => line.startsWith(`${DSL} ${DSL_VERSION} `) || line.startsWith(`${DSL} ${DSL_VERSION}/go.mod `));
+    const dir = scratch({
+      files: {
+        ...GO_MODULE,
+        'go.mod': `${GO_MODULE['go.mod']}\nrequire ${DSL} ${DSL_VERSION}\n`,
+        'go.sum': `${sums.join('\n')}\n`,
+        'go.work': 'go 1.26\n\nuse (\n\t.\n\t./dep\n)\n',
+      },
+    });
+    const vendor = sh(dir, 'go', ['work', 'vendor'], goEnv());
+    expect(vendor.status, vendor.out).toBe(0);
+    commitAll(dir, 'vendor');
+    const modules = read(dir, 'vendor/modules.txt');
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(read(dir, 'vendor/modules.txt')).toBe(modules);
+  });
 });
 
 describe('the edits to package.json and pnpm-workspace.yaml', () => {

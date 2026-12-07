@@ -82,7 +82,17 @@ check_golangci_config_is_ours() {
   fi
 }
 
-# The rules' dsl requirement has to be vendored. go mod vendor refuses workspace
+requires_rules_dsl() {
+  local requires
+  # Not piped into grep -q: with pipefail, grep stopping early fails the pipe.
+  requires=$(go mod edit -json) || die "go mod edit couldn't read go.mod"
+  case $requires in
+    *"\"Path\": \"$GO_RULES_DSL\""*) return 0 ;;
+  esac
+  return 1
+}
+
+# A new dsl requirement has to be vendored. go mod vendor refuses workspace
 # mode, and with GOWORK=off it would replace the workspace's vendor/ with the module's.
 check_not_vendored_workspace() {
   local work_file
@@ -90,8 +100,10 @@ check_not_vendored_workspace() {
   case $work_file in
     '' | off) return 0 ;;
   esac
-  [ ! -f vendor/modules.txt ] ||
-    die "this module vendors inside a Go workspace ($work_file), and the installer can't vendor the dependency its rules add inside a Go workspace. Run it from a checkout with no go.work in it or above it, commit, then run go work vendor in the workspace"
+  if [ ! -f vendor/modules.txt ] || requires_rules_dsl; then
+    return 0
+  fi
+  die "this module vendors inside a Go workspace ($work_file), and the installer can't vendor the dependency its rules add inside a Go workspace. Run it from a checkout with no go.work in it or above it, commit, then run go work vendor in the workspace"
 }
 
 # The commit golangci-lint diffs against, so only lines changed since then are
@@ -502,12 +514,10 @@ freeze() {
 # The version golangci-lint itself was built with, and the go.sum lines that
 # release shipped for it. A repo that already requires the dsl keeps its own.
 require_rules_dsl() {
-  local version requires sums line
-  # Not piped into grep -q: with pipefail, grep stopping early fails the pipe.
-  requires=$(go mod edit -json) || die "go mod edit couldn't read go.mod"
-  case $requires in
-    *"\"Path\": \"$GO_RULES_DSL\""*) return 0 ;;
-  esac
+  local version sums line
+  if requires_rules_dsl; then
+    return 0
+  fi
   version=$(awk -v module="$GO_RULES_DSL" '$1 == module { print $2 }' "$GOLANGCI_MOD")
   [ -n "$version" ] || die "release $tag's $GOLANGCI_MOD doesn't require $GO_RULES_DSL"
   go mod edit -require="$GO_RULES_DSL@$version"
