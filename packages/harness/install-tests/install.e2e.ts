@@ -892,3 +892,16 @@ describe('a Go workspace', () => {
     expect(lint.status, lint.out).toBe(0);
   });
 });
+
+describe('the edits to package.json and pnpm-workspace.yaml', () => {
+  it('replace an override that sits after a comment at the start of a line', () => {
+    const yaml = "overrides:\n  'is-number': '^7.0.0'\n# pinned by hand\n  typescript-eslint: 8.0.0\n";
+    const dir = scratch({ typescript: true, files: { 'pnpm-workspace.yaml': yaml } });
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    const after = read(dir, 'pnpm-workspace.yaml');
+    expect(after.match(/^\s+'?typescript-eslint'?:/gm)).toHaveLength(1);
+    expect(after).toContain("'is-number': '^7.0.0'");
+    expect(after).toContain('# pinned by hand');
+  });
+});

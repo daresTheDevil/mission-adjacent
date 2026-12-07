@@ -89,18 +89,27 @@ function setOverrides(text, entries) {
     fail(`${file}: overrides isn't written one key per line. Change it to that and rerun`);
   }
   let end = start + 1;
-  while (end < lines.length && (lines[end].trim() === '' || /^\s/.test(lines[end]))) {
+  while (end < lines.length && inBlock(lines, end)) {
     end++;
   }
-  while (end > start + 1 && lines[end - 1].trim() === '') {
-    end--;
-  }
   const body = lines.slice(start + 1, end);
-  const first = body.find((line) => line.trim() !== '' && !line.trim().startsWith('#'));
+  const first = body.find((line) => !isBlankOrComment(line));
   const indent = first === undefined ? '  ' : /^\s+/.exec(first)[0];
   const ours = new Set(entries.map(([name]) => name));
   const kept = body.filter((line) => !ours.has(keyOf(line)));
   return [...lines.slice(0, start + 1), ...kept, ...render(entries, indent), ...lines.slice(end), ''].join('\n');
+}
+
+// A blank line or a comment at column 0 doesn't end the block. The next line
+// with a key on it does, unless it's indented.
+function inBlock(lines, at) {
+  const next = lines.slice(at).find((line) => !isBlankOrComment(line));
+  return next !== undefined && /^\s/.test(next);
+}
+
+function isBlankOrComment(line) {
+  const text = line.trim();
+  return text === '' || text.startsWith('#');
 }
 
 function keyOf(line) {
