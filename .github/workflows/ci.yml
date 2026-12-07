@@ -1,4 +1,5 @@
-# Build, types, tests, import boundaries, type coverage and the generated docs.
+# Build, types, tests, boundaries, the samples, type coverage, the generated
+# docs and the installer.
 # It doesn't lint this repo with its own config yet. verify:exhibits is the step
 # that fails if the plugin's rules stop firing on the code they're meant to catch.
 name: ci
@@ -52,7 +53,7 @@ jobs:
       - name: Boundaries
         run: pnpm boundaries
 
-      # Fails if the spine stops firing on the samples it should catch.
+      # Fails if the spine or the gaming layer stops firing on its samples.
       - name: Verify exhibits
         run: pnpm --filter harness verify:exhibits
 
@@ -93,8 +94,8 @@ jobs:
       - name: Rule doc snippets
         run: pnpm --filter harness check:rule-docs
 
-      # Builds a release folder and installs it into scratch repos, including
-      # the failure paths. Needs the network for pnpm install.
+      # Shellchecks the scripts, then installs a release folder into scratch
+      # repos, failure paths included. Needs the network for pnpm install.
       - name: Installer
         run: |
           shellcheck scripts/install.sh scripts/build-release.sh scripts/check-go-freeze.sh scripts/compose-golangci.sh
