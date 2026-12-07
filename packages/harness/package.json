@@ -2,7 +2,7 @@
   "name": "harness",
   "version": "0.0.0",
   "private": true,
-  "description": "Private checks for the mission-adjacent repo. Never published.",
+  "description": "Private checks for the mission-adjacent repo. Never published, and it'd be a strange thing to install.",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",

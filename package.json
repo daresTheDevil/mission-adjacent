@@ -2,7 +2,7 @@
   "name": "mission-adjacent-monorepo",
   "version": "0.0.0",
   "private": true,
-  "description": "Lint configs that push TypeScript and Postgres migrations toward safety-critical coding standards: ESLint rules, a flat config and a tsconfig preset for TypeScript, squawk configs for Postgres. Not certified for safety-critical use.",
+  "description": "Lint configs for TypeScript, Go and Postgres, from standards written for code that can't crash. Yours probably can. Not certified for safety-critical use.",
   "type": "module",
   "engines": {
     "node": ">=22",
@@ -12,11 +12,9 @@
   "scripts": {
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "boundaries": "depcruise packages --config .dependency-cruiser.cjs",
     "changeset": "changeset",
-    "release": "pnpm build && changeset publish",
     "type-coverage": "type-coverage -p packages/eslint-plugin-mission-adjacent/tsconfig.json --strict --at-least 99.4 && type-coverage -p packages/harness/tsconfig.json --strict --at-least 99"
   },
   "devDependencies": {
