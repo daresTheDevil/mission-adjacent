@@ -70,7 +70,7 @@ check_go_version() {
 }
 
 # golangci-lint reads one config, and .golangci.yml wins over the others. A
-# rerun replaces ours, so one that isn't ours would be lost or ignored.
+# rerun replaces the installer's, so anyone else's would be lost or ignored.
 check_golangci_config_is_ours() {
   local file
   for file in .golangci.yaml .golangci.toml .golangci.json; do
@@ -177,6 +177,7 @@ stamped_rigor=''
 stamped_layers=''
 stamped_go_from=''
 if [ -n "$stamp_read" ]; then
+  # read fails on a last line with no newline, and a hand-edited stamp can lack one.
   read -r stamped_name _stamped_tag stamped_rigor stamped_rest <"$stamp_read" || true
   [ "${stamped_name:-}" = mission-adjacent ] || die "$stamp_read isn't a mission-adjacent stamp"
   for field in ${stamped_rest:-}; do
@@ -279,9 +280,9 @@ done
 # A path .gitignore hides would be left out of the commit, and the next clean
 # pnpm install would fail on a file: dependency that isn't there. Tracked files
 # don't count, so a rerun over an earlier install passes.
-# Decide with -q: -v also exits 0 when the matching pattern is a ! negation.
 check_not_ignored() {
   local path=$1 hit status=0 add
+  # -q, not -v: -v also exits 0 when the matching pattern is a ! negation.
   git check-ignore -q -- "$path" || status=$?
   case $status in
     0) ;;
@@ -367,7 +368,7 @@ EOF
 }
 
 # pnpm 10 ignores pnpm-workspace.yaml's overrides when package.json has any,
-# so ours go next to them. pnpm 11 reads only the YAML.
+# so the installer's go next to them. pnpm 11 reads only the YAML.
 overrides_in_package_json() {
   [ "${pnpm_version%%.*}" -eq 10 ] || return 1
   node -e 'process.exit(require("./package.json").pnpm?.overrides === undefined ? 1 : 0)'

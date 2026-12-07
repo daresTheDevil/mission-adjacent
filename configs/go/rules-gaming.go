@@ -2,7 +2,7 @@
 
 // mission-adjacent ruleguard rules, gaming layer
 // What gosec G404 can't say about the outcome RNG. Same format as rules.go.
-// They can't tell outcome code from other code, or see a PRNG from another
+// These rules can't tell outcome code from other code, or see a PRNG from another
 // module. Review covers the rest.
 package gorules
 

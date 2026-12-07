@@ -17,6 +17,7 @@ die() {
   exit 1
 }
 
+# Matches the line install.sh writes. A re-indented pin reads as removed.
 pin_in() {
   sed -n 's/^  new-from-rev: //p'
 }

@@ -1,6 +1,6 @@
 # mission-adjacent go baseline
 # golangci-lint v2. Linters are listed, never default: all, so a bump can't turn
-# new ones on. The limits match the TypeScript baseline. ADR 0012 says why.
+# new ones on. The limits match the TypeScript baseline.
 version: "2"
 
 linters:
@@ -85,7 +85,7 @@ linters:
         linters: [funlen]
 
 issues:
-  # Each default hid issues on the samples.
+  # The defaults cap and dedupe what gets reported. Show all of it.
   max-issues-per-linter: 0
   max-same-issues: 0
   uniq-by-line: false

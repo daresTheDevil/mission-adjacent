@@ -105,7 +105,7 @@ linters:
         linters: [funlen]
 
 issues:
-  # Each default hid issues on the samples.
+  # The defaults cap and dedupe what gets reported. Show all of it.
   max-issues-per-linter: 0
   max-same-issues: 0
   uniq-by-line: false

@@ -17,6 +17,7 @@ die() {
 gaming() {
   # shellcheck disable=SC2016 # ${config-path} is golangci-lint's, not the shell's.
   awk -v rules=',${config-path}/mission-adjacent/rules-gaming.go' '
+    # Which linter settings block this is, so G404 lands only under gosec.
     /^    [a-z-]+:$/ { section = $1 }
     section == "gosec:" && /^      includes:$/ {
       print
@@ -25,6 +26,7 @@ gaming() {
       includes++
       next
     }
+    # The only rules: key ten spaces deep is the ruleguard one.
     /^          rules: / { print $0 rules; ruleguard++; next }
     { print }
     END { exit (includes == 1 && ruleguard == 1) ? 0 : 1 }

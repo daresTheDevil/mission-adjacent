@@ -6,7 +6,8 @@ Report a vulnerability privately. Open the repo's Security tab and click "Report
 
 - A rule or the config that runs code, touches files or reaches the network when it shouldn't.
 - Input that makes a rule hang or eat memory. Lint runs in CI, and a stuck lint step is a stuck pipeline.
-- A dependency problem that affects these packages as published.
+- The installer or the Go lint wrapper writing, deleting or running anything beyond what it says it owns.
+- A dependency problem that affects these packages as released.
 
 ## What doesn't
 
