@@ -39,8 +39,9 @@ I only use standards that are free to read, the wording here is mine, and I
 claim conformance to none of them ([ADR 0005](adr/0005-no-conformance-claim.md)).
 
 [applicability.md](applicability.md) goes rule by rule: page number, whether it
-applies to TypeScript, and what here enforces it. It's generated from a data
-file, and CI fails if a row names a rule that's off or a plugin rule has no row.
+applies to TypeScript, Go and Postgres, and what here enforces it. It's generated
+from a data file, and CI fails if a row names a rule that's off, or a rule strict
+runs has neither a row nor a reason it has none.
 
 The standards overlap because they borrowed from each other. AUTOSAR C++14
 calls itself an "add-on on MISRA", JSF AV C++ tags its rules with the MISRA rule
@@ -61,6 +62,7 @@ what it doesn't have. The config wires both together, and a tsconfig preset
 | Assertions | at least two in every function of three statements or more | lint (counts only) | plugin `require-assertion-density` |
 | Use every result | a dropped `Result`, a floating promise | lint | plugin `must-use-result`, `no-floating-promises` |
 | Release what you open | a disposable with no `using` | lint | plugin `require-using` |
+| Every disable says why | an `eslint-disable` with no rule named or no reason after ` -- ` | lint | plugin `require-disable-reason` |
 | Initialize before use | definite assignment, `noUncheckedIndexedAccess` | type system | tsconfig preset |
 | No goto or labels | `no-labels`, `no-unreachable` | lint | config (core) |
 | Bounded complexity and size | `cyclomatic-complexity`, `cognitive-complexity`, `max-lines-per-function`, `max-params` | lint | plugin and config |
@@ -77,8 +79,9 @@ fast-check 4.8.0. This goes stale. Check again before trusting it.
   for every rule, typed or not. typescript-eslint
   [can't support TypeScript 7](https://github.com/typescript-eslint/typescript-eslint/issues/12518)
   until it has one, which TypeScript plans for 7.1. Until then users install
-  `@typescript/typescript6` under the name `typescript`. Every checker call the typed rules make goes through
-  `src/types.ts`, so moving to TypeScript 7.1's API means changing one file.
+  `@typescript/typescript6` under the name `typescript`. Every checker call the
+  typed rules make goes through
+  [`src/types.ts`](../packages/eslint-plugin-mission-adjacent/src/types.ts), so moving to TypeScript 7.1's API means changing one file.
 - Flat config uses `defineConfig()` from `eslint/config`. `tseslint.config()` is
   deprecated in typescript-eslint 8.
 - `switch-exhaustiveness-check` is in no preset, not even `strict-type-checked`.

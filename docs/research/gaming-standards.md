@@ -285,7 +285,7 @@ Six sources agree on the shape. This row is worth building.
 
 25 CFR 543.20(a)(4)(ii) also keeps IT agents away from "Accounting, audit, and ledger entries". In Postgres that's the same grant: the roles operators and developers log in with can't write ledger tables.
 
-Note for whoever wires squawk: its opt-in `ban-revoke` rule would fire on that exact migration. Its reason is breaking existing clients, which doesn't apply here, so suppress it on that statement with a comment citing NV TS3 §3.040(2).
+squawk's opt-in `ban-revoke` rule would fire on that exact migration. Its reason is breaking existing clients, which doesn't apply here, so suppress it on that statement with a comment citing NV TS3 §3.040(2).
 
 ### LOG-3. One clock, stored with its offset
 
@@ -443,7 +443,7 @@ All of these bind only their own licensees: Class II tribal operations for 547, 
 
 Build first:
 
-1. RNG-1, ban the weak PRNG: a plugin rule, `no-weak-random`, rather than core `no-restricted-properties` on `Math.random`, since a repo's own setting for a shared core rule key replaces ours. Then gosec `G404` and Ruff `S311`. All proxies, cites GLI-19 §5.3.1, NV TS1 §1.400(2)(b) and 547.14(c)(1).
+1. RNG-1, ban the weak PRNG: a plugin rule, `no-weak-random`, rather than core `no-restricted-properties` on `Math.random`, since a repo's own setting for a shared core rule key replaces the config's. Then gosec `G404` and Ruff `S311`. All proxies, cites GLI-19 §5.3.1, NV TS1 §1.400(2)(b) and 547.14(c)(1).
 2. RNG-2, modulo bias: a new rule per language pointing at `crypto.randomInt`, `crypto/rand.Int` and `secrets.randbelow`. Cites 547.14(f)(2) and (f)(4), and GLI-19 §5.2.3(a).
 3. MONEY-2, meter width: squawk `prefer-bigint-over-int`. Existing rule, proxy, cites 547.9(b)(1) and GLI-11 §5.4.1. Already on in squawk's defaults, so the gaming layer adds nothing for Postgres here.
 4. LOG-1, before/after audit trail: a review row now, and a `sqlc vet` rule against direct `UPDATE` or `DELETE` on ledger tables later. Six sources agree on it, and New Jersey adds that manual changes go only through an approved application.

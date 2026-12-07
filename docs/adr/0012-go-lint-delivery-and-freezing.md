@@ -1,7 +1,7 @@
 # 0012. Go: golangci-lint pinned in its own modfile, frozen by commit, no autofix
 
 Date: 2026-11-10
-Status: accepted. Amended 2026-11-10: `go run` instead of `go tool`, see Delivery.
+Status: accepted. Amended 2026-11-10: `go run` instead of `go tool`, and the `_lint` wrapper, see Delivery. Amended 2026-11-11: the rules hash in the wrapper, see Consequences.
 Enforceability: static-lint (the configs and the pin), review (the choices)
 
 ## Context

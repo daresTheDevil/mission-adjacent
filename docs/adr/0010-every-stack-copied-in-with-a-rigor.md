@@ -1,6 +1,7 @@
 # 0010. Every stack I ship, copied into each repo with a rigor
 
 Date: 2026-11-09
+Updated: 2026-12-07. `sqlc vet` and Python aren't built yet.
 Status: accepted
 Enforceability: review (the scope), static-lint (the configs, once each exists)
 

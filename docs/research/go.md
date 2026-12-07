@@ -4,6 +4,8 @@ Question: what does a Go stack look like here, at baseline and strict, delivered
 
 Checked on 2026-11-10.
 
+What shipped differs in three places. The install moved out of `vendor/` in v0.3.0. The lint command runs `./mission-adjacent/_lint`, not the module path. And no CI cache key is needed, since each release builds the rules' sha256 into the wrapper. [ADR 0012](../adr/0012-go-lint-delivery-and-freezing.md) has what shipped.
+
 golangci-lint v2.15.0 covers most of the applicability rows that apply to Go, a lot of them as proxies. Go makes five of them moot outright. Three need an analyzer golangci-lint doesn't have. Freezing works, but not the way ESLint's does: golangci-lint filters by git diff lines, not counts, and that changes what slips through. Delivery has one blocker in the current installer: it writes to `vendor/`, and in a Go module that breaks the build.
 
 Every claim below links to its source or says "seen", meaning I ran it. Anything I didn't check says "Unverified".
@@ -121,7 +123,7 @@ Two things that don't fit the rows. math/rand/v2's `ChaCha8` type is documented 
 
 ## 3. Baseline and strict
 
-ADR 0010 says rules that catch wrong results go in baseline and the rest in strict. That sentence sits under review rules. The TypeScript precedent is wider: its baseline is `default`, which already runs function length, cyclomatic and cognitive complexity, `max-params` and switch exhaustiveness. Applied literally, Go baseline would be weaker than TypeScript baseline. I followed the TS precedent: Go equivalents of `default` plus everything that catches wrong results go in baseline, Go equivalents of `loud` plus my own rules go in strict. Your call if you'd rather read 0010 literally. Then funlen, gocyclo, gocognit, revive argument-limit, gochecknoglobals and modifies-parameter move to strict.
+ADR 0010 says rules that catch wrong results go in baseline and the rest in strict. That sentence sits under review rules. The TypeScript precedent is wider: its baseline is `default`, which already runs function length, cyclomatic and cognitive complexity, `max-params` and switch exhaustiveness. Applied literally, Go baseline would be weaker than TypeScript baseline. I followed the TS precedent: Go equivalents of `default` plus everything that catches wrong results go in baseline, Go equivalents of `loud` plus my own rules go in strict. Read 0010 literally and funlen, gocyclo, gocognit, revive argument-limit, gochecknoglobals and modifies-parameter move to strict.
 
 Baseline:
 

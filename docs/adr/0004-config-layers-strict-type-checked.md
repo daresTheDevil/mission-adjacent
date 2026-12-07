@@ -1,7 +1,7 @@
 # 0004. The config layers strict-type-checked and adds only what's missing
 
 Date: 2026-06-03
-Updated: 2026-10-14
+Updated: 2026-10-14. 2026-12-07: `require-disable-reason` makes six syntax-only rules, and `vue`, `untyped` and `gaming` make six exports.
 Status: accepted
 Enforceability: static-lint
 

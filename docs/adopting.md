@@ -13,11 +13,11 @@ gh release download "$tag" --repo daresTheDevil/mission-adjacent --pattern insta
 bash "$dir/install.sh" "$tag" --rigor baseline
 ```
 
-`--rigor` is `baseline` or `strict`, and the first install needs it. Strict adds `loud` for TypeScript and two opt-in squawk bans for Postgres. There's no default. Pick one.
+`--rigor` is `baseline` or `strict`, and the first install needs it. Strict adds `loud` for TypeScript, two opt-in squawk bans for Postgres, and stricter linters plus a recursion ban for Go. There's no default. Pick one.
 
 `--layer gaming` adds the gaming layer on top, at either rigor. Repeat `--layer` for more than one. The release lists the layers it has, and an unknown name is refused.
 
-It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs pnpm 10.5 or later. Earlier versions ignore overrides in `pnpm-workspace.yaml`. If there's a `go.mod` it needs Go 1.26 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
+It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs node and pnpm 10.5 or later. Earlier versions ignore overrides in `pnpm-workspace.yaml`. If there's a `go.mod` it needs Go 1.26 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
 
 What it writes:
 
@@ -26,9 +26,10 @@ What it writes:
 | `mission-adjacent/STAMP` | `mission-adjacent <tag> <rigor>`, plus `layers=gaming` if you asked for one, and `go-from=<commit>` in a Go repo. The record of what's installed. |
 | `mission-adjacent/*.tgz` | The plugin and config, packed. Not on npm, so they live here. |
 | `mission-adjacent.eslint.mjs` | The config for your rigor and layers, with `projectService` on. |
+| `eslint-suppressions.json` | What the freeze counted. Written once your ESLint config imports the generated file. |
 | `.squawk.toml` | The Postgres config for your rigor. |
 | `package.json` | Dev dependencies on the two tarballs, and `squawk-cli` pinned. |
-| `pnpm-workspace.yaml` | Overrides: the plugin points at its tarball, and `typescript-eslint` is pinned to the version the config was tested with. Without that pin, a framework's own copy loads as a second instance of the plugin and ESLint refuses to start. |
+| `pnpm-workspace.yaml` | Overrides: the plugin points at its tarball, and `typescript-eslint` and its `@typescript-eslint/*` packages are pinned to the version the config was tested with. Without that pin, a framework's own copy loads as a second instance of the plugin and ESLint refuses to start. |
 | `package.json` `pnpm.overrides` | The same overrides, instead of `pnpm-workspace.yaml`, on pnpm 10 when `package.json` already has overrides. pnpm 10 ignores the YAML ones then. |
 | `.golangci.yml` | The Go config for your rigor, if there's a `go.mod`. |
 | `golangci-lint.mod`, `golangci-lint.sum` | golangci-lint pinned, in a module file of its own so its dependencies stay out of your `go.mod`. |
@@ -38,9 +39,9 @@ What it writes:
 | `mission-adjacent/rules-gaming.go` | The gaming layer's ruleguard rules. Go repos with `--layer gaming` only. |
 | `go.mod`, `go.sum` | A requirement on `github.com/quasilyte/go-ruleguard/dsl`, which `rules.go` imports. A repo that vendors also gets `go mod vendor`. |
 
-Every copied text file starts with the stamp. Don't edit them. A rerun replaces them.
+Every copied config and rules file starts with the stamp. `golangci-lint.mod`, `golangci-lint.sum` and `check-go-freeze.sh` are copied as they are. Don't edit any of them. A rerun replaces them.
 
-Without a `package.json` it only copies `.squawk.toml` and the stamp, and you install squawk yourself.
+Without a `package.json` it skips ESLint and squawk's package, so you install squawk yourself. A `go.mod` still gets the Go files.
 
 It refuses to write into a `mission-adjacent/` folder that has no stamp, since that one is yours.
 
@@ -155,12 +156,14 @@ golangci-lint has no suppressions file. What it has is `issues.new-from-rev`: re
 CI needs that commit in its clone, so fetch full history. Without it golangci-lint can't diff, logs a warning, and reports every frozen problem. The build goes red. That's on purpose.
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
   with:
     fetch-depth: 0
 - run: go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...
 - run: bash mission-adjacent/check-go-freeze.sh --base origin/${{ github.base_ref }}
 ```
+
+Run the check on pull requests. On a push, `github.base_ref` is empty and there's nothing to compare against.
 
 `check-go-freeze.sh` fails when the pin moves or goes away, and when the pinned commit isn't in the clone. Moving the pin freezes everything that changed in between, so the check makes that a failure someone has to merge past on purpose. It's only safe right after a run with no pin comes back clean. If history was rewritten and the commit is gone, the installer refuses to run. Delete `go-from` from the stamp and rerun to freeze at HEAD.
 
@@ -176,7 +179,7 @@ What it misses:
 
 This uses ESLint's bulk suppressions (ESLint 9.24 or later). The installer does steps 1 and 2. They're here for when you want to run them yourself, and for `loud`.
 
-## 1. Fix what fixes itself
+### 1. Fix what fixes itself
 
 ```sh
 npx eslint --fix .
@@ -186,7 +189,7 @@ Run your typecheck after it. Some fixes change what TypeScript infers.
 
 `--fix` also rewrites code whose problems are frozen. That goes for every later `--fix`, including a pre-commit hook or fix-on-save. When it fixes a frozen problem, plain `eslint` fails until you prune, below.
 
-## 2. Freeze the rest
+### 2. Freeze the rest
 
 ```sh
 npx eslint --suppress-all .
@@ -196,7 +199,7 @@ That writes `eslint-suppressions.json`: for each file, for each rule, how many v
 
 From then on, plain `npx eslint .` passes as long as no file has more violations of a rule than its recorded count. Go one over and every violation of that rule in that file gets reported, not only the new one.
 
-## 3. Work it down
+### 3. Work it down
 
 After fixing some:
 
@@ -206,21 +209,23 @@ npx eslint --prune-suppressions .
 
 That lowers the counts to match. Commit it. Until you do, plain `eslint` fails and says the suppressions are unused, so the file can't quietly stay higher than the code. Don't put `--pass-on-unpruned-suppressions` in CI. It turns that off.
 
-## 4. Stop it growing
+### 4. Stop it growing
 
 `--prune-suppressions` lowers counts. Rerunning `--suppress-all` raises them, and the diff looks like a routine update. [`packages/harness/src/check-suppressions.ts`](../packages/harness/src/check-suppressions.ts) fails CI when any file or rule count is higher than on the base branch. The harness isn't published, so copy that file and `suppressions.ts` next to it into a `scripts/` folder in your repo. `npx tsx` runs them without a build step.
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
   with:
     fetch-depth: 0
 - run: npx eslint .
 - run: npx tsx scripts/check-suppressions.ts --base origin/${{ github.base_ref }}
 ```
 
+Same as the Go check: pull requests only.
+
 Run it from the directory ESLint runs in, since the paths in the file are relative to that. A renamed file is compared against its old path. If the base branch has no suppressions file, it passes and says to review the new file by hand.
 
-## What this doesn't catch
+### What this doesn't catch
 
 - It counts, it doesn't remember. Fix one `no-eval` in a file and add a different one in the same file, and the count hasn't moved.
 - Paths are the keys. The check follows renames git detects. Split a file in two and the new file's violations show up as growth.
@@ -280,7 +285,7 @@ npx supercov runs latest gaps
 
 I ran it against Clang's `-fcoverage-mcdc` on nine decisions with three input sets each, and it gave the same answer on every condition. Know the differences before you trust a percentage:
 
-- Only the tests of `if`, `?:`, `while`, `do`/`while` and `for` get MC/DC. `return a && b` and `const ok = a && b` get short-circuit coverage instead: it checks each side of the `&&` was the one returned, not that each condition changed the result on its own. Clang gives both MC/DC. In this repo's own source that's 17 of 47 `&&`/`||` chains, 13 of them in a `return`.
+- Only the tests of `if`, `?:`, `while`, `do`/`while` and `for` get MC/DC. `return a && b` and `const ok = a && b` get short-circuit coverage instead: it checks each side of the `&&` was the one returned, not that each condition changed the result on its own. Clang gives both MC/DC. When I counted in October 2026, this repo's own source had 17 of 47 `&&`/`||` chains like that, 13 of them in a `return`. It's grown since.
 - A single-condition `if` counts toward its MC/DC total. Clang leaves those to branch coverage. Covering one only takes both branches, so this moves the percentage a little and hides nothing.
 - It's young and has one maintainer.
 

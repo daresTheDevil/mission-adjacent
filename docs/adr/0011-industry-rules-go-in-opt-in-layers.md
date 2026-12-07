@@ -1,6 +1,7 @@
 # 0011. Industry rules go in opt-in layers, separate from rigor
 
 Date: 2026-11-09
+Updated: 2026-12-07. Rows also cite GLI-11 v3.0, Nevada Technical Standard 6 and Ontario's Registrar's Standards.
 Status: accepted
 Enforceability: static-lint (`check:applicability` checks where a layer's rules are on), review (what earns a layer)
 
@@ -36,5 +37,5 @@ Rigor from [0010](0010-every-stack-copied-in-with-a-rigor.md) says how strict a 
 - The installer and its stamp carry a list of layers.
 - GLI's documents grant no reuse rights and the UK's need permission to copy. Rule docs quote one sentence and link.
 - The sources disagree in places: discarding RNG values to fix bias, SHA-1 for Nevada's GAT protocol, meter rollover. A layer rule picks one and says which source it follows.
-- The no-float-money rule is mine. Every source implies fixed units and none says integer.
+- A no-float-money rule, when there is one, is mine. Every source implies fixed units and none says integer.
 - The layer is still public and mechanical under [0003](0003-sort-rules-on-two-axes.md). It's narrower, not private.
