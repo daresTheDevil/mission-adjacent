@@ -48,3 +48,4 @@ None.
 - A computed key it can't read, like `Math[key]`, passes.
 - Third-party PRNGs pass. So does a seeded generator you wrote yourself.
 - A local or a parameter named `Math` isn't the global one, so it passes.
+- `Math.random()` in a Vue `<template>` isn't seen. Only the `<script>` block is. Move the roll into the script, where it belongs anyway.
