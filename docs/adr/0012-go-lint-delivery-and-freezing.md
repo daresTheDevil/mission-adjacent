@@ -1,7 +1,7 @@
 # 0012. Go: golangci-lint pinned in its own modfile, frozen by commit, no autofix
 
 Date: 2026-11-10
-Status: accepted. Amended 2026-11-10: `go run` instead of `go tool`, and the `_lint` wrapper, see Delivery. Amended 2026-11-11: the rules hash in the wrapper, see Consequences.
+Status: accepted. Amended 2026-11-10: `go run` instead of `go tool`, and the `_lint` wrapper, see Delivery. Amended 2026-11-11: the rules hash in the wrapper, see Consequences. Amended 2026-12-07: the GPL-3.0 §2 quote stopped mid-sentence, now in full, see Consequences.
 Enforceability: static-lint (the configs and the pin), review (the choices)
 
 ## Context
@@ -44,5 +44,5 @@ Enforceability: static-lint (the configs and the pin), review (the choices)
 - What the freeze misses, in adopting.md: a frozen long function can keep growing without touching its `func` line, moved code brings its old issues back, and nothing records a count that goes down.
 - The lint cache ignores changes to a ruleguard rules file (golangci-lint#1999, open since 2021). The wrapper reports version `(devel)`, so golangci-lint salts its cache with a hash of the wrapper binary, and each release builds the rules' sha256 into that binary. A hand edit to an installed rules file still gets old results.
 - Every golangci-lint bump gets the same check as typescript-eslint in [0004](0004-config-layers-strict-type-checked.md): linter defaults and IDs rechecked, samples rerun.
-- golangci-lint is GPL-3.0. Building and running it in CI is fine. A custom binary that leaves CI needs a look first. The wrapper is built on the target's machines and never shipped as a binary. GPL-3.0 §2: "You may make, run and propagate covered works that you do not convey, without conditions". My reading, not a lawyer's.
+- golangci-lint is GPL-3.0. Building and running it in CI is fine. A custom binary that leaves CI needs a look first. The wrapper is built on the target's machines and never shipped as a binary. GPL-3.0 §2: "You may make, run and propagate covered works that you do not convey, without conditions so long as your license otherwise remains in force." My reading, not a lawyer's.
 - Stock golangci-lint can't run the strict config, since it doesn't know `norecursion`.
