@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import { test } from '@fast-check/vitest';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -161,6 +163,28 @@ describe('require-using invariants', () => {
       expect(reportsFor('require-using', requireUsing, body(count, 'using'))).toHaveLength(0);
     },
   );
+});
+
+describe('require-using in JSX', () => {
+  const filename = path.join(import.meta.dirname, 'typed/jsx/file.tsx');
+
+  typedRuleTester().run('require-using', requireUsing, {
+    valid: [
+      // A prop hands it to the component, which owns it now.
+      {
+        code: `${DECLS} declare function Viewer(props: { h: Handle }): null; export function f(): unknown { const h = open('a'); return <Viewer h={h} />; }`,
+        filename,
+      },
+    ],
+    invalid: [
+      // Rendering it as a child is reading it, not handing it on.
+      {
+        code: `${DECLS} export function f(): unknown { const h = open('a'); return <p>{h.read()}</p>; }`,
+        filename,
+        errors: [{ messageId: 'notReleased', data: { name: 'h' } }],
+      },
+    ],
+  });
 });
 
 describe('require-using at module level', () => {

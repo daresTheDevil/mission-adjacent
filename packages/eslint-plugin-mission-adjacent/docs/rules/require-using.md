@@ -54,7 +54,7 @@ If `readLine` throws, nothing closes the file. If it doesn't throw, nothing clos
 Any of these and the rule assumes the next owner deals with it:
 
 - returned or yielded, including through `as`, `!`, `await`, a branch of `?:`, or `??`
-- passed as an argument
+- passed as an argument, or as a JSX prop, `<Viewer h={h} />`
 - assigned somewhere, or put in an object or array
 - captured by a closure
 - released by hand with `x[Symbol.dispose]()`
@@ -90,3 +90,5 @@ It doesn't follow the handle after it's handed on. Pass it to a function that dr
 It can't tell a call that makes a resource from one that lends you a shared one. `const conn = pool.primary()` gets flagged. Disable the line, or add the type to `ignore`.
 
 A stream you open and never read is a leak, and this doesn't see it.
+
+Destructuring is skipped. `const [h] = [open('a')]` never gets checked, because only a plain name is.

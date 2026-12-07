@@ -156,6 +156,9 @@ function handsOff(id: TSESTree.Identifier | TSESTree.JSXIdentifier): boolean {
       return parent.value === value;
     case 'ArrowFunctionExpression':
       return parent.body === value;
+    case 'JSXExpressionContainer':
+      // <Comp h={h} /> passes it as a prop. A child, <p>{h}</p>, only renders it.
+      return parent.parent.type === 'JSXAttribute';
     case 'MemberExpression':
       // x[Symbol.dispose]()
       return parent.object === value && parent.computed && isSymbolDispose(parent.property);

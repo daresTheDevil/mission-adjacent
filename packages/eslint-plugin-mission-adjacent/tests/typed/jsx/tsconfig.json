@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2024",
+    "lib": ["es2024", "esnext.disposable"],
+    "jsx": "preserve",
+    "strict": true,
+    "noEmit": true,
+    "types": []
+  },
+  "include": ["file.tsx"]
+}
