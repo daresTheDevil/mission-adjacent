@@ -20,3 +20,10 @@ catalog:
 # esbuild downloads its native binary in a postinstall. tsx and vitest need it.
 allowBuilds:
   esbuild: true
+
+# Security fixes in dev tools. vitest takes any vite 8 and the lockfile sat on
+# 8.0.16, and type-coverage still asks for minimatch 10. Exact, so pnpm can't
+# reach past its release-age gate. Drop each once its parent moves past it.
+overrides:
+  vite: 8.4.1
+  minimatch: 11.0.10
