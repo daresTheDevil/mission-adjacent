@@ -904,4 +904,15 @@ describe('the edits to package.json and pnpm-workspace.yaml', () => {
     expect(after).toContain("'is-number': '^7.0.0'");
     expect(after).toContain('# pinned by hand');
   });
+
+  it('keep a byte order mark at the start of package.json', () => {
+    const dir = scratch({ typescript: true });
+    writeFileSync(join(dir, 'package.json'), `\uFEFF${read(dir, 'package.json')}`);
+    commitAll(dir, 'bom');
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    const pkg = read(dir, 'package.json');
+    expect(pkg.startsWith('\uFEFF{')).toBe(true);
+    expect(pkg).toContain('"eslint-config-mission-adjacent": "file:mission-adjacent/');
+  });
 });

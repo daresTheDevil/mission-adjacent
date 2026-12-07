@@ -12,14 +12,19 @@ if (file === undefined || pairs.length === 0) {
   fail('usage: install-edit.mjs dev-dependencies|overrides|package-overrides <file> name=spec...');
 }
 const entries = pairs.map(parsePair);
-const before = existsSync(file) ? readFileSync(file, 'utf8') : '';
+// Some Windows editors start a file with a byte order mark, and JSON.parse
+// refuses it. It comes off for the edit and goes back on for the write.
+const BOM = '\uFEFF';
+const raw = existsSync(file) ? readFileSync(file, 'utf8') : '';
+const bom = raw.startsWith(BOM) ? BOM : '';
+const before = raw.slice(bom.length);
 
 if (command === 'dev-dependencies') {
-  writeFileSync(file, setDevDependencies(before, entries));
+  writeFileSync(file, bom + setDevDependencies(before, entries));
 } else if (command === 'overrides') {
-  writeFileSync(file, setOverrides(before, entries));
+  writeFileSync(file, bom + setOverrides(before, entries));
 } else if (command === 'package-overrides') {
-  writeFileSync(file, setPackageOverrides(before, entries));
+  writeFileSync(file, bom + setPackageOverrides(before, entries));
 } else {
   fail(`unknown command ${command}`);
 }
