@@ -48,6 +48,18 @@ export function parseDirective(text: string): Directive | undefined {
   return { label, value: directivePart.slice(label.length).trim(), justification };
 }
 
+const QUOTED = /^(['"]?)(.*)\1$/su;
+
+/**
+ * The rule ids in a disable's list, read the way ESLint's parseListConfig reads
+ * them: split on commas, trimmed, one pair of quotes stripped. ESLint treats an
+ * empty list as every rule.
+ */
+export function ruleIds(value: string): string[] {
+  const ids = value.split(',').map((name) => name.trim().replace(QUOTED, '$2'));
+  return [...new Set(ids.filter((id) => id !== ''))];
+}
+
 /** A line comment can only carry the two line disables. Anything else in one is plain text to ESLint. */
 function counts(comment: TSESTree.Comment, label: string): boolean {
   if (comment.type === 'Line') {
@@ -95,7 +107,7 @@ export const requireDisableReason = createRule<Options, MessageIds>({
       Program(): void {
         for (const { comment, directive } of readDirectives(context.sourceCode.getAllComments())) {
           const data = { directive: directive.label };
-          if (DISABLES.has(directive.label) && directive.value === '') {
+          if (DISABLES.has(directive.label) && ruleIds(directive.value).length === 0) {
             context.report({ loc: comment.loc, messageId: 'noRules', data });
           } else if (directive.justification === '') {
             context.report({ loc: comment.loc, messageId: 'noReason', data });

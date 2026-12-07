@@ -43,10 +43,10 @@ None.
 
 ## What it can't do
 
-- A blanket `/* eslint-disable */` or `// eslint-disable-line`, with no rule named, hides this rule's report about itself. ESLint applies a disable before any rule's report gets out, so no rule can see past it. A blanket `eslint-disable-next-line` only covers the next line, so it's caught. This finds the others:
+- A blanket `/* eslint-disable */` or `// eslint-disable-line`, with no rule named, hides this rule's report about itself. ESLint applies a disable before any rule's report gets out, so no rule can see past it. A blanket `eslint-disable-next-line` only covers the next line, so it's caught. A list with nothing in it, like `, -- x` or `'' -- x`, names no rule either, because ESLint splits on commas and strips quotes first. This finds the others, empty lists included:
 
   ```sh
-  git grep -nE 'eslint-disable(-line)?[[:space:]]*(--.*)?(\*/|$)'
+  git grep -nE 'eslint-disable(-line)?[^[:alnum:]@-]*(--.*)?(\*/|$)'
   ```
 
 - It checks that there's a reason, not that it's a good one. `-- fix later` passes. That's for review.

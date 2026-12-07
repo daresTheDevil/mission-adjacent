@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+
 import { test } from '@fast-check/vitest';
 import type { TSESTree } from '@typescript-eslint/utils';
 import { Linter } from 'eslint';
@@ -6,7 +8,7 @@ import * as fc from 'fast-check';
 import tseslint from 'typescript-eslint';
 import { expect } from 'vitest';
 
-import { readDirectives } from '../src/rules/require-disable-reason.js';
+import { readDirectives, ruleIds } from '../src/rules/require-disable-reason.js';
 
 /**
  * ESLint 8 has no API for directive comments, so the rule reads them itself.
@@ -17,9 +19,18 @@ import { readDirectives } from '../src/rules/require-disable-reason.js';
 interface Seen {
   readonly line: number;
   readonly kind: string;
-  readonly value: string;
+  /** Empty means every rule, to ESLint. */
+  readonly rules: readonly string[];
   readonly justification: string;
 }
+
+/** The parser ESLint's linter turns a rule list into rule ids with, from ESLint's own dependencies. */
+interface ListParser {
+  parseListConfig(value: string): Record<string, unknown>;
+}
+const fromEslint = createRequire(createRequire(import.meta.url).resolve('eslint'));
+const { ConfigCommentParser } = fromEslint('@eslint/plugin-kit') as { ConfigCommentParser: new () => ListParser };
+const eslintList = new ConfigCommentParser();
 
 /** ESLint 10's own SourceCode methods. Not in any published type. */
 interface DirectiveSource {
@@ -42,14 +53,19 @@ function read(code: string): { eslint: Seen[]; ours: Seen[] } {
           const source = context.sourceCode as unknown as DirectiveSource;
           for (const d of source.getDisableDirectives().directives) {
             if (d.type !== 'enable') {
-              eslint.push({ line: d.node.loc.start.line, kind: d.type, value: d.value, justification: d.justification });
+              eslint.push({
+                line: d.node.loc.start.line,
+                kind: d.type,
+                rules: Object.keys(eslintList.parseListConfig(d.value)),
+                justification: d.justification,
+              });
             }
           }
           // A config ESLint can't parse comes back as a problem, not a config.
           // It's still a config comment, and the rule still wants a reason on it.
           const inline = source.applyInlineConfig();
           for (const { loc } of [...inline.configs, ...inline.problems]) {
-            eslint.push({ line: loc.start.line, kind: 'config', value: '', justification: '' });
+            eslint.push({ line: loc.start.line, kind: 'config', rules: [], justification: '' });
           }
           const comments = context.sourceCode.getAllComments() as unknown as TSESTree.Comment[];
           for (const { comment, directive } of readDirectives(comments)) {
@@ -57,7 +73,7 @@ function read(code: string): { eslint: Seen[]; ours: Seen[] } {
             ours.push({
               line: comment.loc.start.line,
               kind: config ? 'config' : directive.label.slice('eslint-'.length),
-              value: config ? '' : directive.value,
+              rules: config ? [] : ruleIds(directive.value),
               justification: config ? '' : directive.justification,
             });
           }
@@ -89,7 +105,20 @@ const label = fc.constantFrom(
   'eslintdisable',
   'Eslint-disable',
 );
-const rules = fc.constantFrom('', 'no-console', 'no-console, no-alert', 'no-console: off', 'max-params: ["error", 9]');
+const rules = fc.constantFrom(
+  '',
+  'no-console',
+  'no-console, no-alert',
+  'no-console: off',
+  'max-params: ["error", 9]',
+  ',',
+  ' , ,',
+  "''",
+  '"",',
+  '"no-console"',
+  "'no-console', , no-alert",
+  'no-console,',
+);
 const separator = fc.constantFrom('', ' -- ', ' --- ', ' --', '-- ', ' - ', '\t--\t', ' -- -- ');
 const reason = fc.constantFrom('', 'why', 'it -- has dashes', '  padded  ');
 const space = fc.constantFrom('', ' ', '  ', '\t');
@@ -102,7 +131,7 @@ const comment = fc
   });
 
 test.prop([fc.array(comment, { minLength: 1, maxLength: 6 })], { numRuns: 300 })(
-  'finds the same directives as ESLint 10, with the same rule list and reason',
+  'finds the same directives as ESLint 10, with the same rule ids and reason',
   (comments) => {
     const code = comments.map((text, i) => `${text}\nconst v${String(i)} = ${String(i)};`).join('\n');
     const { eslint, ours } = read(code);

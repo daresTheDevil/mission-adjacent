@@ -70,6 +70,16 @@ ruleTester.run('require-disable-reason', requireDisableReason, {
       code: 'const a = 1;\n/* eslint-disable-next-line */\nconsole.log(a);',
       errors: [{ messageId: 'noRules', data: { directive: 'eslint-disable-next-line' }, line: 2 }],
     },
+    // ESLint splits the list on commas and strips quotes. An empty list is every rule.
+    ...[
+      '// eslint-disable-next-line , -- reviewed',
+      "// eslint-disable-next-line '' -- reviewed",
+      '// eslint-disable-next-line "", -- reviewed',
+      '/* eslint-disable-next-line ,, ,"" -- reviewed */',
+    ].map((comment) => ({
+      code: `${comment}\nconsole.log(1);`,
+      errors: [{ messageId: 'noRules' as const, data: { directive: 'eslint-disable-next-line' } }],
+    })),
   ],
 });
 
@@ -96,6 +106,11 @@ describe('a blanket disable over its own comment', () => {
     expect(reported('/* eslint-disable */\nconsole.log(1);')).toBe(false);
     expect(reported('const a = 1;\n/* eslint-disable */\nconsole.log(a);')).toBe(false);
     expect(reported('console.log(1); // eslint-disable-line')).toBe(false);
+  });
+
+  it('hides it for an empty list too, like /* eslint-disable , -- x */', () => {
+    expect(reported('/* eslint-disable , -- x */\nconsole.log(1);')).toBe(false);
+    expect(reported("console.log(1); // eslint-disable-line '' -- x")).toBe(false);
   });
 
   it('still reports // eslint-disable-next-line, which only covers the next line', () => {
