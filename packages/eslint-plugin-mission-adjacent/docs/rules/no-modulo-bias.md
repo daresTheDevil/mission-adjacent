@@ -2,7 +2,7 @@
 
 Gaming layer only. Off unless the repo spreads `gaming` from the config.
 
-Flags `%` and multiply-and-floor on random bits. Scaling 32 random bits into 1 to 100 with `bits % 100` makes the low numbers come up a little more often, because 2^32 isn't a multiple of 100. The standards want scaling unbiased:
+Flags `%` and multiply-and-floor on random bits. Scaling 32 random bits into 0 to 99 with `bits % 100` makes the low numbers come up a little more often, because 2^32 isn't a multiple of 100. The standards want scaling unbiased:
 
 - [25 CFR 547](https://www.ecfr.gov/current/title-25/chapter-III/subchapter-H/part-547) §547.14(f)(4): "A scaling algorithm is considered to be unbiased if the measured bias is no greater than 1 in 50 million."
 - 25 CFR 547.14(f)(2): the scaler "may discard numbers that do not map uniformly onto the required range but must use the first number in sequence that does map correctly to the range".

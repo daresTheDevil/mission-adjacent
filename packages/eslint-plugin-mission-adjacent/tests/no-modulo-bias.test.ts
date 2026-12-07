@@ -41,6 +41,10 @@ ruleTester.run('no-modulo-bias', noModuloBias, {
       errors: [{ messageId: 'moduloBias' }],
     },
     {
+      code: "import { getRandomValues } from 'node:crypto';\nconst r = getRandomValues(new Uint32Array(1))[0] % n;",
+      errors: [{ messageId: 'moduloBias' }],
+    },
+    {
       code: 'const r = crypto.randomBytes(8).readBigUInt64BE(0) % BigInt(n);',
       errors: [{ messageId: 'moduloBias' }],
     },

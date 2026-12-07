@@ -49,7 +49,7 @@ function isRandomCall(node: TSESTree.Node): boolean {
   }
   const callee = unwrap(call.callee);
   if (callee.type === 'Identifier') {
-    return callee.name === 'randomBytes';
+    return RANDOM_CALLS.has(callee.name);
   }
   return callee.type === 'MemberExpression' && RANDOM_CALLS.has(memberName(callee) ?? '');
 }
