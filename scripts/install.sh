@@ -323,6 +323,28 @@ if $typescript; then
   done
 fi
 
+# A write through a symlink lands outside the repo, where a rollback can't
+# reach. The files ESLint fixes are handled in skip_files_for_eslint.
+check_not_symlink() {
+  [ ! -L "$1" ] ||
+    die "$1 is a symlink, and the install would write through it to somewhere a failed install can't put back. Replace it with the real file or folder, commit, and rerun"
+}
+for path in "$DIR" "$STAMP_FILE" .squawk.toml; do
+  check_not_symlink "$path"
+done
+if $golang; then
+  for path in "$GOLANGCI_FILE" "$GOLANGCI_MOD" "$GOLANGCI_SUM" "$DIR/$GO_FREEZE_CHECK" "$DIR/$GO_RULES" \
+    "$DIR/$GO_GAMING_RULES" go.mod go.sum vendor; do
+    check_not_symlink "$path"
+  done
+fi
+if $typescript; then
+  for path in "$DIR/$plugin" "$DIR/$config" "$ESLINT_FILE" package.json pnpm-workspace.yaml pnpm-lock.yaml \
+    eslint-suppressions.json; do
+    check_not_symlink "$path"
+  done
+fi
+
 # From here on it writes. The tree was clean, so on failure a hard reset and a
 # clean of untracked files put back exactly what was there. node_modules isn't
 # tracked, so pnpm's changes there stay.
@@ -392,14 +414,20 @@ eslint_wired() {
   return 1
 }
 
-# ESLint doesn't read .gitignore. Without this it fixes and freezes files the
-# commit leaves out, and a rollback can't put them back. One pattern per path,
+# ESLint doesn't read .gitignore, and --fix writes through symlinks. Either way
+# it would change files a rollback can't put back. One pattern per path,
 # escaped, since ESLint reads them as globs.
-skip_ignored_files() {
-  local path
+skip_files_for_eslint() {
+  local path entry
   eslint_skip=()
   git ls-files -z --others --ignored --exclude-standard --directory >"$work/ignored" ||
     die "git ls-files couldn't list the ignored files"
+  git ls-files -z --stage >"$work/tracked" || die "git ls-files couldn't list the tracked files"
+  while IFS= read -r -d '' entry; do
+    case $entry in
+      '120000 '*) printf '%s\0' "${entry#*$'\t'}" >>"$work/ignored" ;;
+    esac
+  done <"$work/tracked"
   while IFS= read -r -d '' path; do
     eslint_skip+=(--ignore-pattern "$(printf '%s' "$path" | sed 's/[][\\*?{}()!+@#]/\\&/g')")
   done <"$work/ignored"
@@ -439,7 +467,7 @@ freeze() {
   fi
 
   echo "Fixing what fixes itself, then freezing the rest in eslint-suppressions.json."
-  skip_ignored_files
+  skip_files_for_eslint
   # --fix rewrites frozen code too. A suppression whose problem it fixed would
   # make it exit 2, so those get pruned below.
   eslint_problems_ok --fix --pass-on-unpruned-suppressions .

@@ -5,7 +5,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -828,6 +828,37 @@ describe('files git ignores', () => {
     const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
     expect(run.status, run.out).toBe(0);
     expect(read(dir, '.worktrees/feat/src/wip.ts')).toBe(LOOSE);
+  });
+});
+
+// A write through a symlink lands outside the repo, where a rollback can't reach.
+describe('a symlink', () => {
+  it.each(['.squawk.toml', 'package.json'])('at %s is refused before anything is written', (path) => {
+    const dir = scratch({ typescript: true, files: { '.squawk.toml': 'mine\n' } });
+    const outside = join(mkdtempSync(join(tmpdir(), 'ma-outside-')), path);
+    const before = read(dir, path);
+    writeFileSync(outside, before);
+    rmSync(join(dir, path));
+    symlinkSync(outside, join(dir, path));
+    commitAll(dir, 'link');
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()], failingPnpmInstall());
+    expect(run.status).not.toBe(0);
+    expect(run.out).toContain(`${path} is a symlink`);
+    expect(readFileSync(outside, 'utf8')).toBe(before);
+    expectUntouched(dir, head);
+  });
+
+  it('in the source is left out of the autofix', () => {
+    const loose = 'export function f(): number {\n  let mark = 1;\n  return mark;\n}\n';
+    const dir = scratch({ typescript: true, wired: true });
+    const outside = join(mkdtempSync(join(tmpdir(), 'ma-outside-')), 'shared.ts');
+    writeFileSync(outside, loose);
+    symlinkSync(outside, join(dir, 'src/shared.ts'));
+    commitAll(dir, 'link');
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(readFileSync(outside, 'utf8')).toBe(loose);
   });
 });
 
