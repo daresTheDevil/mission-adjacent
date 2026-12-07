@@ -47,7 +47,9 @@ It refuses to write into a `mission-adjacent/` folder that has no stamp, since t
 
 If `.gitignore` hides anything it would write, like `*.tgz` hiding the tarballs, it stops before writing and says which line to add. Otherwise the commit would leave the tarballs out and the next clean install would fail.
 
-If anything fails, it says why and puts the repo back. A failure before it starts writing changes nothing at all.
+A failure before it starts writing changes nothing at all. A failure after that says why and puts the repo back with `git reset --hard HEAD` and `git clean -fd`. Nothing is lost, because it refuses to start on what those two would destroy: untracked files that `status.showUntrackedFiles` hides, files marked `--assume-unchanged`, and a symlink at any path it writes. The autofix skips files git ignores and symlinks, so it never changes a file outside the commit.
+
+It doesn't put back ignored files the tools it runs write. That's mostly `node_modules`, which pnpm has already changed, so run `pnpm install` after a failure. If git fails during the rollback, say on a held `.git/index.lock`, it runs the other steps anyway and prints the ones you still have to run.
 
 ## Wire it in
 
@@ -136,6 +138,8 @@ env GOWORK=off go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacen
 ```
 
 `GOWORK=off` is there because a `go.work` in the repo or any folder above it turns on workspace mode, and go run refuses `-modfile` there. So this lints the root module only. Other modules in your `go.work`, and any subfolder with its own `go.mod`, aren't linted.
+
+go run turns every failing exit into 1. golangci-lint's 1 means it found problems, and 3, 5 and 7 mean it broke, but they all come out as 1. The real code is on the `exit status N` line go run prints to stderr.
 
 `mission-adjacent/_lint/` is golangci-lint's own `main` plus the analyzers golangci-lint doesn't have, like strict's recursion ban. go run builds it against `golangci-lint.mod`. The go command skips `_` folders in `./...`, so your build, `go vet` and `go mod tidy` never see it. An editor might show its imports as missing. Stock golangci-lint refuses the strict config, since it doesn't know `norecursion`.
 
