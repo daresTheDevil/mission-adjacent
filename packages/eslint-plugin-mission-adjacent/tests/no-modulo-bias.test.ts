@@ -30,6 +30,14 @@ ruleTester.run('no-modulo-bias', noModuloBias, {
     `${IMPORT}let bits = randomBytes(4).readUInt32BE(0); const r = bits % n;`,
     `${IMPORT}const bits = randomBytes(4).readUInt32BE(0); function draw(n: number) { return bits % n; }`,
     'function scale(bits: number, n: number) { return bits % n; }',
+    // A power of two up to 256 divides every range: a byte, 16, 32 or 64 bits.
+    `${IMPORT}const coin = randomBytes(1)[0]! % 2;`,
+    `${IMPORT}const byte = randomBytes(4).readUInt32BE(0) % 256;`,
+    'const nibble = crypto.getRandomValues(new Uint8Array(1))[0] % 16;',
+    'const r = crypto.randomBytes(8).readBigUInt64BE(0) % 4n;',
+    // A typed array nobody filled, or one filled in some other function.
+    'const a = new Uint32Array(1); const r = a[0]! % 6;',
+    'const a = new Uint32Array(1); function fill() { crypto.getRandomValues(a); } const r = a[0]! % 6;',
   ],
   invalid: [
     {
@@ -76,6 +84,34 @@ ruleTester.run('no-modulo-bias', noModuloBias, {
     },
     {
       code: 'const bits = crypto.getRandomValues(new Uint32Array(1))[0] as number; const r = bits! % n;',
+      errors: [{ messageId: 'moduloBias' }],
+    },
+    // MDN's way: fill an array in place, then read it.
+    {
+      code: `function roll(): number {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0]! % 6;
+}`,
+      errors: [{ messageId: 'moduloBias' }],
+    },
+    {
+      code: `import { getRandomValues } from 'node:crypto';
+function draw(n: number): number {
+  const a = new Uint32Array(1);
+  getRandomValues(a);
+  const [bits] = a;
+  return Math.floor(bits! * n / 2 ** 32);
+}`,
+      errors: [{ messageId: 'floorBias' }],
+    },
+    // Not a power of two, or bigger than a byte's range.
+    {
+      code: `${IMPORT}const r = randomBytes(1)[0]! % 6;`,
+      errors: [{ messageId: 'moduloBias' }],
+    },
+    {
+      code: `${IMPORT}const r = randomBytes(1)[0]! % 512;`,
       errors: [{ messageId: 'moduloBias' }],
     },
   ],

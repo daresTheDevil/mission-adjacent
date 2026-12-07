@@ -49,7 +49,10 @@ const odd = i % 2;
 
 - `getRandomValues(...)` or `randomBytes(...)`, called bare or as a method, then indexed (`out[0]`) or read with a `readUInt*` or `readBigUInt64*` method.
 - A `const` in the same function set from one of those, including `const [bits] = getRandomValues(...)`.
+- A `const` array the same function fills in place, MDN's way: `const a = new Uint32Array(1); crypto.getRandomValues(a);`, then `a[0]`.
 - Any arithmetic on those, like `(bits >>> 0) % n`.
+
+`% n` passes when `n` is a literal power of two up to 256. That divides a byte's range, so it divides every range here, and the result is exact. `randomBytes(1)[0] % 2` is a fair coin.
 
 Multiply-and-floor means `Math.floor` around arithmetic with a `*` in it. `Math.floor(bits / 2)` passes, since halving keeps every result equally likely.
 

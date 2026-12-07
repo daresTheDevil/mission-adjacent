@@ -4,13 +4,15 @@
  * 25 CFR 547.14(f)(2), (f)(4) and GLI-19 v4.0 §5.2.3(a): scaling RNG output into
  * a range is unbiased. `bits % n` isn't, unless n divides the range, and neither
  * is `Math.floor(bits * n / 2 ** 32)`. Both are flagged when the bits come
- * straight from getRandomValues or randomBytes, or from a const set from them in
- * the same function.
+ * straight from getRandomValues or randomBytes, or from a const set from them or
+ * filled by getRandomValues in the same function. `% 2` up to `% 256` passes,
+ * since a power of two that small divides every range here.
  *
  * A proxy. Bits passed through a function or a let get past it, and on 64-bit
  * inputs it's stricter than 547's bar.
  */
 import { ASTUtils } from '@typescript-eslint/utils';
+import type { TSESLint } from '@typescript-eslint/utils';
 import type { TSESTree } from '@typescript-eslint/types';
 
 import { isGlobalNamed, memberName } from '../ast.js';
@@ -42,17 +44,32 @@ function unwrap(node: TSESTree.Node): TSESTree.Node {
   return current;
 }
 
+/** `f` for `f(...)` or `x.f(...)`. Undefined for anything else. */
+function calleeName(call: TSESTree.CallExpression): string | undefined {
+  const callee = unwrap(call.callee);
+  if (callee.type === 'Identifier') {
+    return callee.name;
+  }
+  return callee.type === 'MemberExpression' ? memberName(callee) : undefined;
+}
+
 /** `getRandomValues(...)`, `randomBytes(...)`, or either as a method. */
 function isRandomCall(node: TSESTree.Node): boolean {
   const call = unwrap(node);
-  if (call.type !== 'CallExpression') {
+  return call.type === 'CallExpression' && RANDOM_CALLS.has(calleeName(call) ?? '');
+}
+
+/**
+ * A literal power of two up to 256. It divides a byte's range, so it divides
+ * every range this rule knows, and `% n` by it is exact.
+ */
+function dividesEveryRange(node: TSESTree.Node): boolean {
+  const current = unwrap(node);
+  if (current.type !== 'Literal' || (typeof current.value !== 'number' && typeof current.value !== 'bigint')) {
     return false;
   }
-  const callee = unwrap(call.callee);
-  if (callee.type === 'Identifier') {
-    return RANDOM_CALLS.has(callee.name);
-  }
-  return callee.type === 'MemberExpression' && RANDOM_CALLS.has(memberName(callee) ?? '');
+  const n = Number(current.value);
+  return Number.isInteger(n) && n >= 1 && n <= 256 && (n & (n - 1)) === 0;
 }
 
 function containsMultiply(node: TSESTree.Node): boolean {
@@ -83,8 +100,10 @@ export const noModuloBias = createRule<Options, MessageIds>({
   create(context) {
     const sourceCode = context.sourceCode;
 
-    /** The declarator of a const in the same function as `id`, or null. */
-    function sameFunctionConst(id: TSESTree.Identifier): TSESTree.VariableDeclarator | null {
+    /** A const in the same function as `id`, with its declarator, or null. */
+    function sameFunctionConst(
+      id: TSESTree.Identifier,
+    ): { variable: TSESLint.Scope.Variable; declarator: TSESTree.VariableDeclarator } | null {
       const here = sourceCode.getScope(id);
       const variable = ASTUtils.findVariable(here, id);
       const def = variable?.defs.length === 1 ? variable.defs[0] : undefined;
@@ -99,10 +118,23 @@ export const noModuloBias = createRule<Options, MessageIds>({
       if (declaration.kind !== 'const' || declarator.init === null) {
         return null;
       }
-      return variable.scope.variableScope === here.variableScope ? declarator : null;
+      return variable.scope.variableScope === here.variableScope ? { variable, declarator } : null;
     }
 
-    /** RNG output itself: a call, or a const holding one. */
+    /** `getRandomValues(a)` somewhere in the function that declares `a`, which fills it in place. */
+    function filledInPlace(variable: TSESLint.Scope.Variable): boolean {
+      return variable.references.some(({ identifier, from }) => {
+        const call = identifier.parent;
+        return (
+          call?.type === 'CallExpression' &&
+          call.arguments[0] === identifier &&
+          from.variableScope === variable.scope.variableScope &&
+          calleeName(call) === 'getRandomValues'
+        );
+      });
+    }
+
+    /** RNG output itself: a call, a const holding one, or a const filled in place. */
     function isRandomOutput(node: TSESTree.Node, hops: number): boolean {
       const current = unwrap(node);
       if (isRandomCall(current)) {
@@ -111,12 +143,15 @@ export const noModuloBias = createRule<Options, MessageIds>({
       if (current.type !== 'Identifier' || hops >= MAX_CONST_HOPS) {
         return false;
       }
-      const declarator = sameFunctionConst(current);
-      return (
-        declarator?.id.type === 'Identifier' &&
-        declarator.init !== null &&
-        isRandomOutput(declarator.init, hops + 1)
-      );
+      const found = sameFunctionConst(current);
+      if (found === null) {
+        return false;
+      }
+      const { variable, declarator } = found;
+      if (declarator.id.type !== 'Identifier' || declarator.init === null) {
+        return false;
+      }
+      return filledInPlace(variable) || isRandomOutput(declarator.init, hops + 1);
     }
 
     /** A number read from RNG output: `out[i]`, `out.readUInt32BE(0)`, or a const holding one. */
@@ -136,8 +171,8 @@ export const noModuloBias = createRule<Options, MessageIds>({
       if (current.type !== 'Identifier' || hops >= MAX_CONST_HOPS) {
         return false;
       }
-      const declarator = sameFunctionConst(current);
-      if (declarator === null || declarator.init === null) {
+      const declarator = sameFunctionConst(current)?.declarator;
+      if (declarator === undefined || declarator.init === null) {
         return false;
       }
       // `const [bits] = getRandomValues(...)` reads an element, same as `out[0]`.
@@ -160,7 +195,7 @@ export const noModuloBias = createRule<Options, MessageIds>({
 
     return {
       BinaryExpression(node): void {
-        if (node.operator === '%' && involvesRandom(node.left)) {
+        if (node.operator === '%' && !dividesEveryRange(node.right) && involvesRandom(node.left)) {
           context.report({ node, messageId: 'moduloBias' });
         }
       },
