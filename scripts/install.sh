@@ -347,11 +347,16 @@ fi
 
 # From here on it writes. The tree was clean, so on failure a hard reset and a
 # clean of untracked files put back exactly what was there. node_modules isn't
-# tracked, so pnpm's changes there stay.
+# tracked, so pnpm's changes there stay. Each step runs even if the one before
+# failed, say on a held index.lock.
 rollback() {
+  local left=''
   echo "install.sh: failed, putting the repo back the way it was" >&2
-  git reset -q --hard HEAD
-  git clean -q -fd
+  git reset -q --hard HEAD || left="$left  git reset --hard HEAD"$'\n'
+  git clean -q -fd || left="$left  git clean -fd"$'\n'
+  if [ -n "$left" ]; then
+    printf 'install.sh: git failed above, so the repo is half put back. Finish it by hand:\n%s' "$left" >&2
+  fi
 }
 trap 'status=$?; if [ $status -ne 0 ]; then rollback; fi; rm -rf "$work"; exit $status' EXIT
 

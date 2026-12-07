@@ -799,6 +799,24 @@ describe('a failed install keeps what was there', () => {
     expect(run.out).toContain('git update-index --no-assume-unchanged');
     expect(read(dir, 'src/index.ts')).toBe('export const answer = 43;\n');
   });
+
+  // An editor's background git can hold the index lock at the wrong moment.
+  it('runs every rollback step past a git error, and prints the ones to finish by hand', () => {
+    const dir = scratch({ typescript: true });
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()], failingPnpmInstall(': >.git/index.lock; '));
+    expect(run.status).not.toBe(0);
+    expect(existsSync(join(dir, 'mission-adjacent')), run.out).toBe(false);
+    const steps = /Finish it by hand:\n((?: {2}.+\n)+)/.exec(run.out)?.[1];
+    expect(steps, run.out).toBeDefined();
+    expect(steps).toContain('git reset --hard HEAD');
+
+    rmSync(join(dir, '.git/index.lock'));
+    for (const step of steps!.trim().split('\n')) {
+      expect(sh(dir, 'sh', ['-c', step.trim()]).status).toBe(0);
+    }
+    expectUntouched(dir, head);
+  });
 });
 
 // ESLint doesn't read .gitignore. Anything it fixed or froze there would be
