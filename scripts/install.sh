@@ -160,8 +160,15 @@ esac
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || die "run this from the root of a git repo"
 [ "$top" = "$(pwd -P)" ] || die "run this from the repo root, $top"
-[ -z "$(git status --porcelain)" ] ||
+# Spelled out, since a rollback cleans every untracked file whatever
+# status.showUntrackedFiles says.
+[ -z "$(git status --porcelain --untracked-files=all --ignore-submodules=none)" ] ||
   die "the working tree has changes. Commit or stash them first, so the install is its own diff"
+# git status can't see edits to these, and a rollback's reset would overwrite them.
+assumed=$(git ls-files -v | awk '/^[a-z] / { print substr($0, 3) }') || die "git ls-files failed"
+if [ -n "$assumed" ]; then
+  die "${assumed%%$'\n'*} is marked assume-unchanged, so git status can't see edits to it. Clear it with git update-index --no-assume-unchanged -- <path>, commit or stash what shows up, and rerun. git ls-files -v | grep '^[a-z]' lists them all"
+fi
 
 if [ -e "$DIR" ] && [ ! -f "$STAMP_FILE" ]; then
   die "$DIR/ is already there and has no STAMP, so it isn't from this installer. Move it and rerun"

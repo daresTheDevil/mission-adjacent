@@ -131,6 +131,15 @@ function stubs(scripts: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
   return { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` };
 }
 
+const PNPM = execFileSync('sh', ['-c', 'command -v pnpm'], { encoding: 'utf8' }).trim();
+
+/** A pnpm that fails only on install, which is after the installer has written everything else. */
+function failingPnpmInstall(first = ''): NodeJS.ProcessEnv {
+  return stubs({
+    pnpm: `if [ "$1" = install ]; then ${first}echo "ERR_PNPM_FETCH simulated" >&2; exit 1; fi\nexec "${PNPM}" "$@"`,
+  });
+}
+
 describe('a new repo', () => {
   it('installs baseline', () => {
     const dir = scratch({ typescript: true });
@@ -764,5 +773,30 @@ describe('a failure changes nothing', () => {
   it('on an npm repo', () => {
     const dir = scratch({ typescript: true, files: { 'package-lock.json': '{}\n' } });
     fails(dir, ['--rigor', 'baseline', ...fromRelease()], /found package-lock\.json/);
+  });
+});
+
+// The rollback is a hard reset and a clean. These are the things a clean-tree
+// check misses, which the reset or the clean would destroy.
+describe('a failed install keeps what was there', () => {
+  it('refuses untracked files that status.showUntrackedFiles=no hides', () => {
+    const dir = scratch({ typescript: true });
+    git(dir, 'config', 'status.showUntrackedFiles', 'no');
+    writeFileSync(join(dir, 'notes.txt'), 'mine\n');
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()], failingPnpmInstall());
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/working tree has changes/);
+    expect(read(dir, 'notes.txt')).toBe('mine\n');
+  });
+
+  it('refuses a file marked assume-unchanged, and says how to clear it', () => {
+    const dir = scratch({ typescript: true });
+    git(dir, 'update-index', '--assume-unchanged', 'src/index.ts');
+    writeFileSync(join(dir, 'src/index.ts'), 'export const answer = 43;\n');
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()], failingPnpmInstall());
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/src\/index\.ts is marked assume-unchanged/);
+    expect(run.out).toContain('git update-index --no-assume-unchanged');
+    expect(read(dir, 'src/index.ts')).toBe('export const answer = 43;\n');
   });
 });
