@@ -44,7 +44,7 @@
       },
       "go": {
         "applies": "partial",
-        "why": "No setjmp. goto exists, and a ruleguard rule bans it. A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. revive catches recursion with no way out at baseline. Strict's norecursion flags any function or method that calls itself, `Fact(n-1)` included. Mutual recursion passes both.",
+        "why": "No setjmp. goto exists, and a ruleguard rule bans it. A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. revive catches recursion with no way out at baseline. Strict's norecursion flags any function or method that calls itself, `Fact(n-1)` included, but not `go f()`, which starts a new stack. Mutual recursion passes both.",
         "enforcedBy": [
           {
             "tool": "golangci-lint",
@@ -620,7 +620,7 @@
       },
       "go": {
         "applies": "yes",
-        "why": "A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. revive catches recursion with no way out at baseline. Strict's norecursion flags any function or method that calls itself, `Fact(n-1)` included. Mutual recursion passes both.",
+        "why": "A goroutine stack grows to 1 GB on 64-bit, then \"the program crashes\" (runtime/debug.SetMaxStack). No catchable error like TypeScript's RangeError. revive catches recursion with no way out at baseline. Strict's norecursion flags any function or method that calls itself, `Fact(n-1)` included, but not `go f()`, which starts a new stack. Mutual recursion passes both.",
         "enforcedBy": [
           {
             "tool": "golangci-lint",

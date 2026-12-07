@@ -2,7 +2,9 @@ package main
 
 // norecursion flags a function or method that calls itself: Power of 10 rule
 // 1, JSF AV 119, AUTOSAR A7-5-2. Mutual recursion, and a closure that calls
-// itself through a variable, need a call graph and get past it.
+// itself through a variable, need a call graph and get past it. A go statement
+// starts a new stack, so it passes. A self call in a closure handed to another
+// function still fires, since it can't tell a sync callback from an async one.
 
 import (
 	"go/ast"
@@ -45,15 +47,29 @@ func findRecursion(pass *analysis.Pass) (any, error) {
 }
 
 func reportSelfCalls(pass *analysis.Pass, fn *ast.FuncDecl, self *types.Func) {
+	// A go statement's call, and a function literal it starts, run on the new
+	// goroutine's stack. The arguments are evaluated on this one, so they count.
+	newStack := map[ast.Node]bool{}
 	ast.Inspect(fn.Body, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		// Origin, so a generic function calling its own instance counts.
-		if callee := typeutil.StaticCallee(pass.TypesInfo, call); callee != nil && callee.Origin() == self {
-			pass.Reportf(call.Pos(), "%s calls itself. Use a loop or an explicit stack (Power of 10 rule 1)", fn.Name.Name)
+		switch node := node.(type) {
+		case *ast.GoStmt:
+			newStack[node.Call] = true
+			if lit, ok := node.Call.Fun.(*ast.FuncLit); ok {
+				newStack[lit] = true
+			}
+		case *ast.FuncLit:
+			return !newStack[node]
+		case *ast.CallExpr:
+			if !newStack[node] && callsSelf(pass, node, self) {
+				pass.Reportf(node.Pos(), "%s calls itself. Use a loop or an explicit stack (Power of 10 rule 1)", fn.Name.Name)
+			}
 		}
 		return true
 	})
+}
+
+// Origin, so a generic function calling its own instance counts.
+func callsSelf(pass *analysis.Pass, call *ast.CallExpr, self *types.Func) bool {
+	callee := typeutil.StaticCallee(pass.TypesInfo, call)
+	return callee != nil && callee.Origin() == self
 }
