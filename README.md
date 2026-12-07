@@ -8,9 +8,19 @@
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
 Lint configs that push TypeScript, JavaScript, Vue, Go and Postgres migrations
-as close to safety-critical coding standards as the tooling allows. ESLint rules and
-a config for the first three, squawk configs for Postgres, golangci-lint configs
-for Go. Python is planned and not built.
+as close to safety-critical coding standards as the tooling allows. The rules
+come from NASA/JPL's Power of 10, JSF AV C++, AUTOSAR and the PostgreSQL manual,
+and each one names its source or says it has none.
+
+One script installs it into a repo. What's already wrong in your TypeScript and
+Go gets frozen, so only new problems fail:
+
+```sh
+tag=$(gh release view --repo daresTheDevil/mission-adjacent --json tagName -q .tagName)
+dir=$(mktemp -d)
+gh release download "$tag" --repo daresTheDevil/mission-adjacent --pattern install.sh --dir "$dir"
+bash "$dir/install.sh" "$tag" --rigor baseline
+```
 
 Near mission-critical, and not claiming to be it. The rules that fly Mars
 landers, minus the part where it has to land.
@@ -81,16 +91,10 @@ depend on. Either way, what's already there gets frozen, not fixed.
 config, a generated `mission-adjacent.eslint.mjs`, `.squawk.toml`, and a stamp
 with the tag and rigor. In a Go module it also writes `.golangci.yml` and a
 ruleguard rules file, pins golangci-lint, and adds the rules' one dependency to
-`go.mod`. Nothing comes from npm. Download it outside the repo, since it refuses to run on a dirty tree.
+`go.mod`. Nothing comes from npm. The command at the top downloads it outside the
+repo, since it refuses to run on a dirty tree.
 
-```sh
-tag=$(gh release view --repo daresTheDevil/mission-adjacent --json tagName -q .tagName)
-dir=$(mktemp -d)
-gh release download "$tag" --repo daresTheDevil/mission-adjacent --pattern install.sh --dir "$dir"
-bash "$dir/install.sh" "$tag" --rigor baseline
-```
-
-It needs a clean git tree, `gh` logged in, pnpm 10 or later if there's a
+It needs a clean git tree, `gh` logged in, pnpm 10.5 or later if there's a
 `package.json`, and Go 1.26 or later if there's a `go.mod`. npm, yarn and bun
 repos are refused. A repo without a `package.json` gets no ESLint config. Rerun with a new tag to update. If
 anything fails, it puts the repo back.
@@ -125,7 +129,7 @@ Flat config (`eslint.config.js`). Six exports. The installer's
 The default is ESLint's recommended rules, `typescript-eslint`'s
 `strict-type-checked`, a short list of core rules, `switch-exhaustiveness-check`
 (which no preset turns on), `prefer-nullish-coalescing` (taken from the stylistic
-preset on its own) and every rule in the plugin. It needs type information, so
+preset on its own) and every core rule in the plugin. It needs type information, so
 point it at your tsconfig:
 
 ```js
@@ -139,7 +143,7 @@ export default [
 ];
 ```
 
-`spine` is the six plugin rules that work on syntax alone, with their own
+`spine` is the six core plugin rules that work on syntax alone, with their own
 parser setup. No tsconfig needed. Start here to try it on an existing repo before
 wiring up typed linting:
 
@@ -182,7 +186,7 @@ from growing.
 
 ## The rules
 
-Nine rules in `eslint-plugin-mission-adjacent`. Each name links to its page,
+Ten rules in `eslint-plugin-mission-adjacent`. Each name links to its page,
 with code it flags and code it lets through. CI lints those snippets, so a page
 can't show something the rule doesn't do. For Go and Postgres, the same thing is
 in [`docs/examples/go.md`](docs/examples/go.md) and
