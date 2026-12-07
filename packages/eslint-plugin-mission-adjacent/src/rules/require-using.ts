@@ -16,7 +16,7 @@
  * `using` can't be skipped. An explicit `x[Symbol.dispose]()` counts as released.
  *
  * Module-level declarations are left alone. A pool that lives as long as the
- * process is not a leak.
+ * process is not a leak. Module level means not inside any function.
  *
  * Needs type information, TypeScript 5.4 or later, and `esnext.disposable` (or
  * a lib that includes it) in the tsconfig. Without that lib there's no
@@ -178,6 +178,19 @@ function insideFinally(node: TSESTree.Node): boolean {
   return false;
 }
 
+/**
+ * Not inside any function. A block, a namespace or a class `static {}` at the
+ * top of a file runs once, like the rest of the module.
+ */
+function isModuleLevel(scope: TSESLint.Scope.Scope): boolean {
+  for (let current: TSESLint.Scope.Scope | null = scope; current !== null; current = current.upper) {
+    if (current.type === 'function') {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Any method call on it inside a `finally`. */
 function isReleasedByHand(id: TSESTree.Identifier | TSESTree.JSXIdentifier): boolean {
   const member = id.parent;
@@ -251,8 +264,7 @@ export const requireUsing = createRule<Options, MessageIds>({
         if (variable === undefined) {
           return;
         }
-        const scopeType = variable.scope.type;
-        if (scopeType === 'module' || scopeType === 'global') {
+        if (isModuleLevel(variable.scope)) {
           return;
         }
         if (escapes(variable)) {

@@ -181,4 +181,17 @@ describe('require-using at module level', () => {
   it.each(cases)('does not crash on %s', (code) => {
     expect(() => lint(code)).not.toThrow();
   });
+
+  it.each(cases)('leaves %s alone', (code) => {
+    expect(lint(code)).toHaveLength(0);
+  });
+
+  it.each([
+    `{ function f(): void { const h = open('a'); h.read(); } f(); }`,
+    `class C { static { const f = (): void => { const h = open('a'); h.read(); }; f(); } }`,
+    `function f(): void { class C { static { const h = open('a'); h.read(); } } void C; }`,
+    `namespace N { export function f(): void { const h = open('a'); h.read(); } }`,
+  ])('still reports a function inside %s', (code) => {
+    expect(lint(code)).toHaveLength(1);
+  });
 });

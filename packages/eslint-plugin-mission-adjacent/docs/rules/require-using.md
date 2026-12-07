@@ -63,7 +63,7 @@ A `close()` in a `finally` still gets flagged, with its own message. It works un
 
 That's generous. It keeps the noise down.
 
-Module-level declarations are left alone. A pool that lives as long as the process is not a leak.
+Module-level declarations are left alone. A pool that lives as long as the process is not a leak. Module level means not inside any function, so a loop, a block, a namespace or a class `static {}` at the top of a file counts too.
 
 ## Options
 
