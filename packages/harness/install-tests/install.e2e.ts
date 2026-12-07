@@ -325,11 +325,11 @@ describe('a Go module', () => {
     expect(read(dir, 'go.mod')).toContain(`${DSL} ${DSL_VERSION}\n`);
     expect(read(dir, 'go.sum')).toContain(`${DSL} ${DSL_VERSION} h1:`);
     expect(read(dir, 'go.sum')).toContain(`${DSL} ${DSL_VERSION}/go.mod h1:`);
-    const command = `go run -mod=readonly -modfile=golangci-lint.mod ${GOLANGCI_LINT}`;
+    const command = `env GOWORK=off go run -mod=readonly -modfile=golangci-lint.mod ${GOLANGCI_LINT}`;
     expect(run.out).toContain(`${command} run ./...`);
 
-    const [go = 'go', ...args] = command.split(' ');
-    const lint = sh(dir, go, [...args, 'run', './...'], goEnv());
+    const [program = 'env', ...args] = command.split(' ');
+    const lint = sh(dir, program, [...args, 'run', './...'], goEnv());
     expect(lint.status, lint.out).toBe(0);
   });
 
@@ -828,5 +828,18 @@ describe('files git ignores', () => {
     const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
     expect(run.status, run.out).toBe(0);
     expect(read(dir, '.worktrees/feat/src/wip.ts')).toBe(LOOSE);
+  });
+});
+
+describe('a Go workspace', () => {
+  // go run refuses -modfile in workspace mode.
+  it('installs, and the lint command runs, with a go.work at the root', () => {
+    const dir = scratch({ files: { ...GO_MODULE, 'go.work': 'go 1.26\n\nuse (\n\t.\n\t./dep\n)\n' } });
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    const command = `env GOWORK=off go run -mod=readonly -modfile=golangci-lint.mod ${GOLANGCI_LINT} run ./...`;
+    expect(run.out).toContain(command);
+    const lint = sh(dir, 'sh', ['-c', command], goEnv());
+    expect(lint.status, lint.out).toBe(0);
   });
 });

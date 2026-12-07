@@ -35,8 +35,9 @@ GO_RULES_DSL=github.com/quasilyte/go-ruleguard/dsl
 # _ folders in ./..., so the repo never builds it and tidy never reads it.
 GO_LINT_DIR=$DIR/_lint
 # go run, not go tool: go tool ignores -mod, so it refuses any repo with a
-# vendor/ folder. readonly fails on a sum file that doesn't match.
-GOLANGCI_RUN="go run -mod=readonly -modfile=$GOLANGCI_MOD ./$GO_LINT_DIR"
+# vendor/ folder. readonly fails on a sum file that doesn't match. A go.work
+# here or above turns on workspace mode, which refuses -modfile.
+GOLANGCI_RUN="env GOWORK=off go run -mod=readonly -modfile=$GOLANGCI_MOD ./$GO_LINT_DIR"
 
 die() {
   echo "install.sh: $*" >&2

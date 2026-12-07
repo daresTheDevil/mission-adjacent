@@ -120,7 +120,7 @@ function golangci(cwd: string, args: string[]): string {
   const run = spawnSync('go', ['run', '-mod=readonly', `-modfile=${MODFILE}`, `./${LINT_DIR}`, ...args], {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, GOLANGCI_LINT_CACHE: cacheDir() },
+    env: { ...process.env, GOLANGCI_LINT_CACHE: cacheDir(), GOWORK: 'off' },
   });
   if (run.error !== undefined) {
     throw run.error;

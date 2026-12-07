@@ -132,8 +132,10 @@ That file is silent under strict. Every exception shows in the migration it's in
 With a `go.mod` at the root, the installer writes the Go files above and builds golangci-lint once, so a bad pin fails the install instead of your CI. Lint from the repo root:
 
 ```sh
-go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...
+env GOWORK=off go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...
 ```
+
+`GOWORK=off` is there because a `go.work` in the repo or any folder above it turns on workspace mode, and go run refuses `-modfile` there. So this lints the root module only. Other modules in your `go.work`, and any subfolder with its own `go.mod`, aren't linted.
 
 `mission-adjacent/_lint/` is golangci-lint's own `main` plus the analyzers golangci-lint doesn't have, like strict's recursion ban. go run builds it against `golangci-lint.mod`. The go command skips `_` folders in `./...`, so your build, `go vet` and `go mod tidy` never see it. An editor might show its imports as missing. Stock golangci-lint refuses the strict config, since it doesn't know `norecursion`.
 
@@ -159,7 +161,7 @@ CI needs that commit in its clone, so fetch full history. Without it golangci-li
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- run: go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...
+- run: env GOWORK=off go run -mod=readonly -modfile=golangci-lint.mod ./mission-adjacent/_lint run ./...
 - run: bash mission-adjacent/check-go-freeze.sh --base origin/${{ github.base_ref }}
 ```
 
