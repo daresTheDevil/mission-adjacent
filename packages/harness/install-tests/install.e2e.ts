@@ -800,3 +800,33 @@ describe('a failed install keeps what was there', () => {
     expect(read(dir, 'src/index.ts')).toBe('export const answer = 43;\n');
   });
 });
+
+// ESLint doesn't read .gitignore. Anything it fixed or froze there would be
+// out of the commit and out of reach of a rollback.
+describe('files git ignores', () => {
+  // prefer-const rewrites the let step, and bounded-loops would freeze the loop.
+  const LOOSE = 'export function f(x: number): number {\n  let n = x;\n  let step = 1;\n  while (true) {\n    n += step;\n  }\n}\n';
+
+  it('are left out of the autofix and the freeze, spaces and brackets in the path too', () => {
+    const dir = scratch({ typescript: true, wired: true, violations: true, files: { '.gitignore': 'node_modules/\nlocal*/\n' } });
+    const local = 'local [old] copy';
+    mkdirSync(join(dir, local));
+    writeFileSync(join(dir, local, 'tsconfig.json'), '{ "compilerOptions": { "strict": true, "module": "nodenext", "noEmit": true } }\n');
+    writeFileSync(join(dir, local, 'try.ts'), LOOSE);
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(read(dir, `${local}/try.ts`)).toBe(LOOSE);
+    expect(read(dir, 'eslint-suppressions.json')).toContain('src/index.ts');
+    expect(read(dir, 'eslint-suppressions.json')).not.toContain('local');
+  });
+
+  it('include a git worktree kept in an ignored folder, with its own ESLint config', () => {
+    const dir = scratch({ typescript: true, wired: true, files: { '.gitignore': 'node_modules/\n.worktrees/\n' } });
+    git(dir, 'branch', 'feat');
+    git(dir, 'worktree', 'add', '-q', '.worktrees/feat', 'feat');
+    writeFileSync(join(dir, '.worktrees/feat/src/wip.ts'), LOOSE);
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()]);
+    expect(run.status, run.out).toBe(0);
+    expect(read(dir, '.worktrees/feat/src/wip.ts')).toBe(LOOSE);
+  });
+});

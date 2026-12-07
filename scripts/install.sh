@@ -391,10 +391,28 @@ eslint_wired() {
   return 1
 }
 
+# ESLint doesn't read .gitignore. Without this it fixes and freezes files the
+# commit leaves out, and a rollback can't put them back. One pattern per path,
+# escaped, since ESLint reads them as globs.
+skip_ignored_files() {
+  local path
+  eslint_skip=()
+  git ls-files -z --others --ignored --exclude-standard --directory >"$work/ignored" ||
+    die "git ls-files couldn't list the ignored files"
+  while IFS= read -r -d '' path; do
+    eslint_skip+=(--ignore-pattern "$(printf '%s' "$path" | sed 's/[][\\*?{}()!+@#]/\\&/g')")
+  done <"$work/ignored"
+}
+
+# bash 3.2 calls an empty array unbound under set -u, hence the +.
+run_eslint() {
+  pnpm exec eslint ${eslint_skip[@]+"${eslint_skip[@]}"} "$@"
+}
+
 # ESLint exits 1 for problems and 2 when it breaks. Only 1 is expected here.
 eslint_problems_ok() {
   local status=0
-  pnpm exec eslint "$@" || status=$?
+  run_eslint "$@" || status=$?
   [ $status -le 1 ] || die "eslint $* crashed with exit $status"
 }
 
@@ -420,6 +438,7 @@ freeze() {
   fi
 
   echo "Fixing what fixes itself, then freezing the rest in eslint-suppressions.json."
+  skip_ignored_files
   # --fix rewrites frozen code too. A suppression whose problem it fixed would
   # make it exit 2, so those get pruned below.
   eslint_problems_ok --fix --pass-on-unpruned-suppressions .
@@ -429,8 +448,8 @@ freeze() {
   fi
   # Exits 1 while unfrozen problems remain, which is the point of the next step.
   eslint_problems_ok --prune-suppressions . >/dev/null
-  pnpm exec eslint --suppress-all . || die "eslint --suppress-all failed. It needs ESLint 9.24 or later"
-  pnpm exec eslint . || die "eslint . still fails after freezing"
+  run_eslint --suppress-all . || die "eslint --suppress-all failed. It needs ESLint 9.24 or later"
+  run_eslint . || die "eslint . still fails after freezing"
 }
 
 # The version golangci-lint itself was built with, and the go.sum lines that
