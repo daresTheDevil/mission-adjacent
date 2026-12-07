@@ -5,9 +5,9 @@
  * AUTOSAR A0-1-2 and Power of 10 rule 7 say the same about any return value.
  *
  * typescript-eslint already catches a dropped promise. This catches a dropped
- * `Result`: a call, or an awaited call, standing alone as a statement, whose
- * type is one of the names in `types`. `void doThing()` is how you say you
- * meant to drop it.
+ * `Result`: a call, or an awaited call, whose value a statement throws away,
+ * and whose type is one of the names in `types`. `void doThing()` is how you
+ * say you meant to drop it.
  *
  * Matching is by type name, not structure. What it misses:
  *   - `const r = save();` where `r` is never read
@@ -35,21 +35,42 @@ const DEFAULT_OPTIONS: Options[0] = {
   types: ['Result'],
 };
 
-function unchain(expression: TSESTree.Expression): TSESTree.Expression {
-  return expression.type === 'ChainExpression' ? expression.expression : expression;
+/** Peels off `?.`, `!`, `as` and `satisfies`, which don't change whether a value gets read. */
+function unwrap(expression: TSESTree.Expression): TSESTree.Expression {
+  let current = expression;
+  while (
+    current.type === 'ChainExpression' ||
+    current.type === 'TSNonNullExpression' ||
+    current.type === 'TSAsExpression' ||
+    current.type === 'TSSatisfiesExpression' ||
+    current.type === 'TSTypeAssertion'
+  ) {
+    current = current.expression;
+  }
+  return current;
 }
 
-/** The call being made, with `?.` peeled off. Null if the statement isn't one. */
-function callIn(expression: TSESTree.Expression): TSESTree.Expression | null {
-  const inner = unchain(expression);
-  if (
-    inner.type === 'CallExpression' ||
-    inner.type === 'NewExpression' ||
-    inner.type === 'AwaitExpression'
-  ) {
-    return inner;
+/**
+ * The calls whose value a statement throws away: the statement itself, both
+ * branches of `?:`, the right of `&&`, `||` and `??`, and every part of `a, b`.
+ */
+function droppedCalls(expression: TSESTree.Expression): TSESTree.Expression[] {
+  const inner = unwrap(expression);
+  switch (inner.type) {
+    case 'CallExpression':
+    case 'NewExpression':
+    case 'AwaitExpression':
+    case 'TaggedTemplateExpression':
+      return [inner];
+    case 'ConditionalExpression':
+      return [...droppedCalls(inner.consequent), ...droppedCalls(inner.alternate)];
+    case 'LogicalExpression':
+      return droppedCalls(inner.right);
+    case 'SequenceExpression':
+      return inner.expressions.flatMap(droppedCalls);
+    default:
+      return [];
   }
-  return null;
 }
 
 export const mustUseResult = createRule<Options, MessageIds>({
@@ -105,15 +126,10 @@ export const mustUseResult = createRule<Options, MessageIds>({
 
     return {
       ExpressionStatement(node): void {
-        const call = callIn(node.expression);
-        if (call === null) {
-          return;
-        }
-        for (const produced of types.producedTypeNames(call)) {
-          const name = watchedName(produced);
+        for (const call of droppedCalls(node.expression)) {
+          const name = types.producedTypeNames(call).map(watchedName).find((found) => found !== null) ?? null;
           if (name !== null) {
-            context.report({ node, messageId: 'dropped', data: { name } });
-            return;
+            context.report({ node: call, messageId: 'dropped', data: { name } });
           }
         }
       },

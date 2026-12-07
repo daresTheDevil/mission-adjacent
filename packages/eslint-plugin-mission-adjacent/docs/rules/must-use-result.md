@@ -39,6 +39,8 @@ void save(row);
 
 `void` is how you say you meant to drop it.
 
+A statement can drop a call without being one. These all count: `save(row)!;`, `save(row) as Result<number, Error>;`, `ok ? save(a) : save(b);` (both branches), `ok && save(row);`, `ok || save(row);`, `x ?? save(row);`, every part of `(save(a), save(b));`, and a tagged template like ``sql`delete from t`;``.
+
 ## Options
 
 | Option | Default | What it does |

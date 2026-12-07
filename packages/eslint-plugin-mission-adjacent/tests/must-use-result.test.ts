@@ -24,6 +24,10 @@ typedRuleTester().run('must-use-result', mustUseResult, {
     `${DECLS} export function go(): Result<number, Error> { return save('a'); }`,
     // Doesn't return a Result.
     `${DECLS} log('a'); count();`,
+    // The left of && is read as a condition. void still opts out of a whole branch.
+    `${DECLS} declare function done(r: Result<number, Error>): boolean; done(save('a')) && log('b');`,
+    `${DECLS} declare const ok: boolean; void (ok ? save('a') : save('b'));`,
+    `${DECLS} declare const ok: boolean; ok ? void save('a') : log('b');`,
     // Unawaited is no-floating-promises' job, not this rule's.
     `${DECLS} export function go(): void { saveAsync('a'); }`,
     `${DECLS} export async function go(): Promise<void> { const r = await saveAsync('a'); log(String(r.ok)); }`,
@@ -72,6 +76,34 @@ typedRuleTester().run('must-use-result', mustUseResult, {
         find('a');`,
       options: [{ types: ['Result', 'Ok', 'Err'] }],
       errors: [{ messageId: 'dropped', data: { name: 'Ok' } }],
+    },
+    // Still dropped through `!`, `as`, `satisfies`, a branch, a logical or a comma.
+    ...[
+      `save('a')!;`,
+      `save('a') as Result<number, Error>;`,
+      `save('a') satisfies Result<number, Error>;`,
+      `(save('a'), 1);`,
+      `declare const ok: boolean; ok && save('a');`,
+      `declare const ok: boolean; ok || save('a');`,
+      `declare const n: number | null; n ?? save('a');`,
+      `declare function sql(parts: TemplateStringsArray): Result<number, Error>; sql\`delete from t\`;`,
+    ].map((line) => ({
+      code: `${DECLS} ${line}`,
+      errors: [{ messageId: 'dropped' as const, data: { name: 'Result' } }],
+    })),
+    {
+      code: `${DECLS} declare const ok: boolean; ok ? save('a') : save('b');`,
+      errors: [
+        { messageId: 'dropped', data: { name: 'Result' } },
+        { messageId: 'dropped', data: { name: 'Result' } },
+      ],
+    },
+    {
+      code: `${DECLS} save('a'), save('b');`,
+      errors: [
+        { messageId: 'dropped', data: { name: 'Result' } },
+        { messageId: 'dropped', data: { name: 'Result' } },
+      ],
     },
     // A class instead of a union alias.
     {
