@@ -30,13 +30,13 @@ function patternKey(property: TSESTree.Property): string | undefined {
   return undefined;
 }
 
-/** What a destructuring pattern reads from: `= Math` on a declaration or an assignment. */
+/** What a destructuring pattern reads from: `= Math` on a declaration, an assignment or a default value. */
 function patternSource(pattern: TSESTree.ObjectPattern): TSESTree.Node | null {
   const parent = pattern.parent;
   if (parent.type === 'VariableDeclarator' && parent.id === pattern) {
     return parent.init;
   }
-  if (parent.type === 'AssignmentExpression' && parent.left === pattern) {
+  if ((parent.type === 'AssignmentExpression' || parent.type === 'AssignmentPattern') && parent.left === pattern) {
     return parent.right;
   }
   return null;

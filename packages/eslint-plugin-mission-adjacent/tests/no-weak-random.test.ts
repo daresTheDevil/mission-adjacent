@@ -30,6 +30,9 @@ ruleTester.run('no-weak-random', noWeakRandom, {
     { code: 'const roll = Math[`random`]();', errors: [{ messageId: 'weakRandom' }] },
     { code: 'const { random } = Math;', errors: [{ messageId: 'weakRandom' }] },
     { code: 'const { random: draw } = Math;', errors: [{ messageId: 'weakRandom' }] },
+    // A default value is a source too.
+    { code: 'function pp({ random } = Math) { return random(); }', errors: [{ messageId: 'weakRandom' }] },
+    { code: 'const pick = ({ random: r } = Math) => r();', errors: [{ messageId: 'weakRandom' }] },
     // Reading it is enough. Calling it later through another name is the same thing.
     { code: 'const draw = Math.random;', errors: [{ messageId: 'weakRandom' }] },
     { code: 'const roll = Math?.random();', errors: [{ messageId: 'weakRandom' }] },
