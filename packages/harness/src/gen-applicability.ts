@@ -25,7 +25,10 @@ const target = `${docs}applicability.md`;
 /** Let ESLint do the file matching, so `files`-scoped blocks count the way they do in use. */
 async function resolve(exported: Linter.Config[]): Promise<ResolvedRules> {
   const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: exported });
-  const resolved = (await eslint.calculateConfigForFile('src/sample.ts')) as Linter.Config;
+  const resolved = await eslint.calculateConfigForFile('src/sample.ts');
+  if (resolved === undefined) {
+    throw new Error('No config matched src/sample.ts, so there are no rules to read');
+  }
   return resolved.rules ?? {};
 }
 
