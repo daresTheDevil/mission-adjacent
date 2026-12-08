@@ -61,7 +61,12 @@ doesn't have. A couple exist elsewhere in other forms, and each rule's doc says
 where. The config layers them on `typescript-eslint`'s strictest preset.
 
 For Go, golangci-lint has most of the rules. This repo picks the linters and
-their limits, and adds a goto ban and a recursion ban it doesn't have.
+their limits, and adds a goto ban and a recursion ban it doesn't have. It also
+turns on gosec's security rules: G201 and G202 for SQL built from strings, G701
+to G710 for untrusted data reaching SQL, a shell, a path, a URL, a page, a log,
+a mail server, a template, a decoder or a redirect, and G101 for credentials in
+the source at strict. All of them are proxies
+([ADR 0013](docs/adr/0013-security-sources-in-the-core-configs.md)).
 
 For Postgres, squawk already has the rules. What this repo adds is the choice of
 which ones run, and a row tying each one to the PostgreSQL manual or saying it's
@@ -79,7 +84,7 @@ Every stack ships two configs, and each repo picks one
 |---|---|---|
 | TypeScript | `default`: the plugin, `strict-type-checked` and a short list of core rules | `default` plus `loud` |
 | Postgres | squawk's defaults, 51 rules | adds `ban-add-enum-value` and `ban-alter-row-level-security` |
-| Go | golangci-lint v2.15.0, 18 linters and a goto ban, limits matching TypeScript's | adds `mnd`, `forcetypeassert`, `errorlint`, govet `shadow`, gosec G103 and a recursion ban |
+| Go | golangci-lint v2.15.0, 18 linters and a goto ban, limits matching TypeScript's, gosec G201, G202 and G701 to G710 | adds `mnd`, `forcetypeassert`, `errorlint`, govet `shadow`, gosec G103 and G101 and a recursion ban |
 | Python | not built | not built |
 
 Baseline is meant to stay quiet on new code. Strict is for code other people
@@ -292,9 +297,9 @@ each source requires and what it doesn't.
 
 ## Where the rules come from
 
-Every rule here traces to a safety-critical coding standard or the PostgreSQL
-manual, or says it doesn't. I only draw on sources that are free to read, and I
-claim conformance to none of them.
+Every rule here traces to a safety-critical coding standard, the PostgreSQL
+manual or OWASP ASVS, or says it doesn't. I only draw on sources that are free
+to read, and I claim conformance to none of them.
 [`docs/applicability.md`](docs/applicability.md) goes rule by rule: page number,
 whether it applies to each stack, and what here enforces it. CI fails if that
 table names a rule that's off, or if a rule strict runs has neither a row nor a
@@ -327,6 +332,12 @@ rule's sample to check.
   `cognitive-complexity`.
 - [PostgreSQL 18 manual](https://www.postgresql.org/docs/18/). The locks each
   command takes and what it rewrites. The source for the Postgres rows.
+- [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en),
+  the Application Security Verification Standard. Requirements by ID and level.
+  The source for the gosec security rows. CC BY-SA 4.0, so the summaries here
+  are paraphrased.
+- [CWE Top 25 (2025)](https://cwe.mitre.org/top25/archive/2025/2025_cwe_top25.html)
+  (MITRE). Each security row gives its CWE and, where it has one, its rank.
 
 The gaming layer cites GLI-19 v4.0, GLI-11 v3.0, 25 CFR 547, Nevada Technical
 Standards 1 and 6, and Ontario's Registrar's Standards for Internet Gaming. Those
