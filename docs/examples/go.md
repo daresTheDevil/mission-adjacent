@@ -13,10 +13,23 @@ What each check in the Go configs flags. A folder named `gosec-G115` is gosec ru
 - [gochecknoglobals](#gochecknoglobals)
 - [gocognit](#gocognit)
 - [gocyclo](#gocyclo)
+- [gosec-G101](#gosec-g101)
 - [gosec-G103](#gosec-g103)
 - [gosec-G109](#gosec-g109)
 - [gosec-G115](#gosec-g115)
+- [gosec-G201](#gosec-g201)
+- [gosec-G202](#gosec-g202)
 - [gosec-G602](#gosec-g602)
+- [gosec-G701](#gosec-g701)
+- [gosec-G702](#gosec-g702)
+- [gosec-G703](#gosec-g703)
+- [gosec-G704](#gosec-g704)
+- [gosec-G705](#gosec-g705)
+- [gosec-G706](#gosec-g706)
+- [gosec-G707](#gosec-g707)
+- [gosec-G708](#gosec-g708)
+- [gosec-G709](#gosec-g709)
+- [gosec-G710](#gosec-g710)
 - [govet](#govet)
 - [govet-shadow](#govet-shadow)
 - [ineffassign](#ineffassign)
@@ -689,6 +702,58 @@ golangci-lint says:
 bad.go:4: cyclomatic complexity 21 of func `Known` is high (> 20) (gocyclo)
 ```
 
+## gosec-G101
+
+Strict only. Cited by ASVS 13.3.1 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+// The key is in the source, so everyone with the repo has it.
+const apiToken = "f62e5bcda4fae4f82370da0c6f20697b8f8447ef"
+
+// AuthHeader sends the token from the source.
+func AuthHeader() string {
+	return "Bearer " + apiToken
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"errors"
+	"os"
+)
+
+// AuthHeader reads the token from the environment at run time.
+func AuthHeader() (string, error) {
+	token, ok := os.LookupEnv("API_TOKEN")
+	if !ok {
+		return "", errors.New("API_TOKEN isn't set")
+	}
+	return "Bearer " + token, nil
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:4: G101: Potential hardcoded credentials (gosec)
+```
+
 ## gosec-G103
 
 Strict only. Cited by P10-9 in [applicability](../applicability.md).
@@ -834,6 +899,116 @@ golangci-lint says:
 bad.go:5: G115: integer overflow conversion int64 -> int32 (gosec)
 ```
 
+## gosec-G201
+
+Baseline. Cited by ASVS 1.2.4 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+)
+
+// Rename puts the name into the SQL with Sprintf.
+func Rename(ctx context.Context, db *sql.DB, id int64, name string) error {
+	query := fmt.Sprintf("UPDATE users SET name = '%s' WHERE id = %d", name, id)
+	_, err := db.ExecContext(ctx, query)
+	return err
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"context"
+	"database/sql"
+)
+
+// Rename passes the name as a parameter.
+func Rename(ctx context.Context, db *sql.DB, id int64, name string) error {
+	_, err := db.ExecContext(ctx, "UPDATE users SET name = $1 WHERE id = $2", name, id)
+	return err
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:11: G201: SQL string formatting (gosec)
+```
+
+## gosec-G202
+
+Baseline. Cited by ASVS 1.2.4 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"context"
+	"database/sql"
+)
+
+// FindID puts the name into the SQL with +.
+func FindID(ctx context.Context, db *sql.DB, name string) (int64, error) {
+	row := db.QueryRowContext(ctx, "SELECT id FROM users WHERE name = '"+name+"'")
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"context"
+	"database/sql"
+)
+
+// FindID passes the name as a parameter.
+func FindID(ctx context.Context, db *sql.DB, name string) (int64, error) {
+	row := db.QueryRowContext(ctx, "SELECT id FROM users WHERE name = $1", name)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:10: G202: SQL string concatenation (gosec)
+```
+
 ## gosec-G602
 
 Baseline. Cited by JSF AV 15 in [applicability](../applicability.md).
@@ -874,6 +1049,594 @@ golangci-lint says:
 
 ```text
 bad.go:6: G602: slice index out of range (gosec)
+```
+
+## gosec-G701
+
+Baseline. Cited by ASVS 1.2.4 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"database/sql"
+	"net/http"
+)
+
+// First sorts by whatever the request says, straight into the SQL.
+func First(db *sql.DB, r *http.Request) (string, error) {
+	query := "SELECT name FROM users ORDER BY " + r.URL.Query().Get("sort") + " LIMIT 1"
+	var name string
+	err := db.QueryRowContext(r.Context(), query).Scan(&name)
+	return name, err
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"database/sql"
+	"net/http"
+)
+
+// First picks between two fixed queries. The request only chooses which.
+func First(db *sql.DB, r *http.Request) (string, error) {
+	query := "SELECT name FROM users ORDER BY name LIMIT 1"
+	if r.URL.Query().Get("sort") == "id" {
+		query = "SELECT name FROM users ORDER BY id LIMIT 1"
+	}
+	var name string
+	err := db.QueryRowContext(r.Context(), query).Scan(&name)
+	return name, err
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:12: G701: SQL injection via taint analysis (gosec)
+```
+
+## gosec-G702
+
+Baseline. Cited by ASVS 1.2.5 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"net/http"
+	"os/exec"
+)
+
+// Ping hands the request's host to a shell.
+func Ping(r *http.Request) ([]byte, error) {
+	host := r.URL.Query().Get("host")
+	return exec.CommandContext(r.Context(), "sh", "-c", "ping -c 1 "+host).Output()
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"context"
+	"net/http"
+	"os/exec"
+)
+
+// Ping runs a fixed command. The request only picks which one.
+// ctx comes from the caller: G702 counts r.Context() as tainted and fires on it
+// even when every argument is fixed.
+func Ping(ctx context.Context, r *http.Request) ([]byte, error) {
+	host := "db.internal"
+	if r.URL.Query().Get("target") == "cache" {
+		host = "cache.internal"
+	}
+	return exec.CommandContext(ctx, "ping", "-c", "1", host).Output()
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:11: G702: Command injection via taint analysis (gosec)
+```
+
+## gosec-G703
+
+Baseline. Cited by ASVS 5.3.2 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+)
+
+// Read joins the request's name onto the folder. ../ climbs out of it.
+func Read(r *http.Request) ([]byte, error) {
+	return os.ReadFile(filepath.Join("/srv/files", r.URL.Query().Get("name")))
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"errors"
+	"net/http"
+	"os"
+)
+
+// Read opens the folder as a root, so a name with ../ can't leave it.
+func Read(r *http.Request) (data []byte, err error) {
+	root, err := os.OpenRoot("/srv/files")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		err = errors.Join(err, root.Close())
+	}()
+	return root.ReadFile(r.URL.Query().Get("name"))
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:11: G703: Path traversal via taint analysis (gosec)
+```
+
+## gosec-G704
+
+Baseline. Cited by ASVS 1.3.6 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import "net/http"
+
+// Fetch gets whatever URL the request names, internal ones included.
+func Fetch(r *http.Request) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, r.URL.Query().Get("url"), nil)
+	if err != nil {
+		return nil, err
+	}
+	return http.DefaultClient.Do(req)
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import "net/http"
+
+// Fetch gets one of two fixed URLs. The request only picks which.
+func Fetch(r *http.Request) (code int, err error) {
+	url := "https://status.example.com/short"
+	if r.URL.Query().Get("detail") == "full" {
+		url = "https://status.example.com/full"
+	}
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, url, nil)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer func() {
+		if closeErr := resp.Body.Close(); err == nil {
+			err = closeErr
+		}
+	}()
+	return resp.StatusCode, nil
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: G704: SSRF via taint analysis (gosec)
+bad.go:11: G704: SSRF via taint analysis (gosec)
+```
+
+## gosec-G705
+
+Baseline. Cited by ASVS 1.2.1 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"fmt"
+	"net/http"
+)
+
+// Greet writes the request's name into the page as HTML.
+func Greet(w http.ResponseWriter, r *http.Request) error {
+	_, err := fmt.Fprintf(w, "<p>Hello, %s</p>", r.URL.Query().Get("name"))
+	return err
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"html/template"
+	"net/http"
+)
+
+// Greet lets html/template escape the name for where it lands in the page.
+func Greet(w http.ResponseWriter, r *http.Request) error {
+	tmpl, err := template.New("greet").Parse("<p>Hello, {{.}}</p>")
+	if err != nil {
+		return err
+	}
+	return tmpl.Execute(w, r.URL.Query().Get("name"))
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:10: G705: XSS via taint analysis (gosec)
+```
+
+## gosec-G706
+
+Baseline. Cited by ASVS 16.4.1 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"log"
+	"net/http"
+)
+
+// LogLogin logs the user name as sent. A newline in it forges a log line.
+func LogLogin(r *http.Request) {
+	log.Printf("login for %s", r.FormValue("user"))
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"log"
+	"net/http"
+	"strconv"
+)
+
+// LogLogin quotes the user name, so a newline shows up as \n.
+func LogLogin(r *http.Request) {
+	log.Printf("login for %s", strconv.Quote(r.FormValue("user")))
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:10: G706: Log injection via taint analysis (gosec)
+```
+
+## gosec-G707
+
+Baseline. Cited by ASVS 1.3.11 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"net/http"
+	"net/smtp"
+)
+
+// Notify mails the address the request sends, as given. net/smtp refuses CR
+// and LF in it, but nothing checks it's one well-formed mailbox.
+func Notify(r *http.Request) error {
+	to := r.FormValue("email")
+	msg := []byte("Subject: Welcome\r\n\r\nThanks for signing up.\r\n")
+	return smtp.SendMail("mail.internal:25", nil, "noreply@example.com", []string{to}, msg)
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"net/http"
+	"net/mail"
+	"net/smtp"
+)
+
+// Notify parses the address first, so only one well-formed mailbox gets through.
+func Notify(r *http.Request) error {
+	to, err := mail.ParseAddress(r.FormValue("email"))
+	if err != nil {
+		return err
+	}
+	msg := []byte("Subject: Welcome\r\n\r\nThanks for signing up.\r\n")
+	return smtp.SendMail("mail.internal:25", nil, "noreply@example.com", []string{to.Address}, msg)
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:13: G707: SMTP command/header injection via taint analysis (gosec)
+```
+
+## gosec-G708
+
+Baseline. Cited by ASVS 1.3.7 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"net/http"
+	"strings"
+	"text/template"
+)
+
+// Subject parses the request's text as a template, with the request as its
+// data. {{.Header}} in it prints every header, cookies included.
+func Subject(r *http.Request) (string, error) {
+	tmpl, err := template.New("subject").Parse(r.FormValue("subject"))
+	if err != nil {
+		return "", err
+	}
+	var out strings.Builder
+	err = tmpl.Execute(&out, r)
+	return out.String(), err
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"net/http"
+	"strings"
+	"text/template"
+)
+
+// Subject parses a fixed template. The request's name is only data.
+func Subject(r *http.Request) (string, error) {
+	tmpl, err := template.New("subject").Parse("Welcome, {{.}}")
+	if err != nil {
+		return "", err
+	}
+	var out strings.Builder
+	err = tmpl.Execute(&out, r.FormValue("name"))
+	return out.String(), err
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:12: G708: Server-side template injection via taint analysis (gosec)
+```
+
+## gosec-G709
+
+Baseline. Cited by ASVS 1.5.2 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import (
+	"encoding/gob"
+	"net/http"
+	"strings"
+)
+
+// Order is what a client sends.
+type Order struct {
+	ID    int64
+	Items []string
+}
+
+// Decode gob-decodes what the client sent. gob trusts the sender's types and sizes.
+func Decode(r *http.Request) (Order, error) {
+	var order Order
+	err := gob.NewDecoder(strings.NewReader(r.FormValue("order"))).Decode(&order)
+	return order, err
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"encoding/json"
+	"net/http"
+)
+
+// Order is what a client sends.
+type Order struct {
+	ID    int64
+	Items []string
+}
+
+// Decode reads JSON, which carries no type information from the sender.
+// G709 doesn't check encoding/json.
+func Decode(r *http.Request) (Order, error) {
+	var order Order
+	err := json.Unmarshal([]byte(r.FormValue("order")), &order)
+	return order, err
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:18: G709: Unsafe deserialization of untrusted data via taint analysis
+  (gosec)
+```
+
+## gosec-G710
+
+Baseline. Cited by ASVS 3.7.2 in [applicability](../applicability.md).
+
+<table>
+<tr><th>Fails</th><th>Passes</th></tr>
+<tr>
+<td>
+
+```go
+package sample
+
+import "net/http"
+
+// Back redirects to whatever the request says, another site included.
+func Back(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, r.URL.Query().Get("next"), http.StatusFound)
+}
+```
+
+</td>
+<td>
+
+```go
+package sample
+
+import (
+	"net/http"
+	"net/url"
+)
+
+// Back redirects to a page on this site. The request only names which one.
+func Back(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/pages/"+url.PathEscape(r.URL.Query().Get("next")), http.StatusFound)
+}
+```
+
+</td>
+</tr>
+</table>
+
+golangci-lint says:
+
+```text
+bad.go:7: G710: Open redirect via taint analysis (gosec)
 ```
 
 ## govet

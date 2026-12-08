@@ -22,7 +22,7 @@ import type { Sample } from './samples.js';
 
 // What strict adds over baseline. A sample listed here that fires at baseline,
 // or one missing that doesn't, fails, so this can't drift from the configs.
-const STRICT_ONLY = new Set(['errorlint', 'forcetypeassert', 'gosec-G103', 'govet-shadow', 'mnd', 'norecursion']);
+const STRICT_ONLY = new Set(['errorlint', 'forcetypeassert', 'gosec-G101', 'gosec-G103', 'govet-shadow', 'mnd', 'norecursion']);
 
 interface Run {
   readonly name: string;

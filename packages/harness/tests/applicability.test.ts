@@ -27,6 +27,16 @@ describe('problems', () => {
     expect(problems(table(row({})), [], NO_CONFIGS, {})).toEqual(['X-1: names no stack']);
   });
 
+  it('accepts security as a rationale', () => {
+    const secure: Row = { ...row({ python: reviewOnly }), rationale: ['security'] };
+    expect(problems(table(secure), [], NO_CONFIGS, {})).toEqual([]);
+  });
+
+  it('fails a rationale it does not know', () => {
+    const odd = { ...row({ python: reviewOnly }), rationale: ['quality', 'hygiene'] } as unknown as Row;
+    expect(problems(table(odd), [], NO_CONFIGS, {})).toEqual(["X-1: hygiene isn't a rationale"]);
+  });
+
   it('fails a tool used under the wrong stack', () => {
     expect(problems(table(row({ go: squawk('ban-drop-column') })), [], NO_CONFIGS, {})).toEqual([
       "X-1: squawk isn't a go tool",
@@ -192,6 +202,13 @@ describe('render', () => {
     expect(body[0]).toContain('| TypeScript |');
     expect(body[1]).toContain('| Postgres |');
     expect(body[1]).toContain('squawk `ban-drop-column` (baseline)');
+  });
+
+  it('renders the security rationale and says what it means', () => {
+    const secure: Row = { ...row({ python: reviewOnly }), rationale: ['runtime', 'security'] };
+    const markdown = render(table(secure));
+    expect(markdown.split('\n').find((line) => line.startsWith('| X-1 '))).toContain('| runtime, security |');
+    expect(markdown).toContain('`security` (');
   });
 
   it('puts layer rows under their own heading, after the core ones', () => {

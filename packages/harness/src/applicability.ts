@@ -11,9 +11,12 @@ import type { Linter } from 'eslint';
 export type Applies = 'yes' | 'partial' | 'no';
 /**
  * Why the rule exists: the engine gets it wrong or leaves it unspecified, it
- * depends on the platform, it's about code quality, or people misread the code.
+ * depends on the platform, it's about code quality, people misread the code,
+ * or someone can attack it.
  */
-export type Rationale = 'runtime' | 'env' | 'quality' | 'confusion';
+export type Rationale = (typeof RATIONALES)[number];
+
+const RATIONALES = ['runtime', 'env', 'quality', 'confusion', 'security'] as const;
 export type CoreExport = 'spine' | 'default' | 'loud';
 /** An opt-in industry layer. Its TypeScript export is spread after the core ones. */
 export type Layer = 'gaming';
@@ -136,6 +139,10 @@ export function isOn(rules: ResolvedRules, rule: string): boolean {
   return level !== undefined && level !== 'off' && level !== 0;
 }
 
+function isRationale(name: string): name is Rationale {
+  return (RATIONALES as readonly string[]).includes(name);
+}
+
 function isLayer(name: string): name is Layer {
   return (LAYERS as readonly string[]).includes(name);
 }
@@ -240,9 +247,12 @@ export function problems(
     if (table.sources[row.source] === undefined) {
       found.push(`${row.id}: source "${row.source}" has no link in sources`);
     }
-    // Not validated either, so a misspelled layer gets here as a plain string.
+    // Not validated either, so a misspelled layer or rationale gets here as a plain string.
     if (row.layer !== undefined && !isLayer(row.layer)) {
       found.push(`${row.id}: ${String(row.layer)} isn't a layer`);
+    }
+    for (const rationale of row.rationale.filter((name) => !isRationale(name))) {
+      found.push(`${row.id}: ${rationale} isn't a rationale`);
     }
     const stacks = verdicts(row);
     if (stacks.length === 0) {
@@ -353,7 +363,7 @@ export function render(table: Table): string {
     '',
     'Each rule this project cites, what it says, whether it applies to each stack, and what in this repo enforces it there. A row gets one line per stack it has a verdict for. Every row was checked against the source text. The harness fails CI if a row names a rule that is off or missing, or if a plugin rule or a rule a strict config runs has neither a row nor a reason it has none.',
     '',
-    'Kind is why the rule exists: `runtime` (the engine gets it wrong or leaves it unspecified), `env` (depends on the engine or platform), `quality`, or `confusion` (people misread it). Check is `exact` when the enforcement proves the property, `proxy` when it catches the obvious cases and nothing else, and `none` when nothing enforces it.',
+    'Kind is why the rule exists: `runtime` (the engine gets it wrong or leaves it unspecified), `env` (depends on the engine or platform), `quality`, `confusion` (people misread it), or `security` (someone can attack it). Check is `exact` when the enforcement proves the property, `proxy` when it catches the obvious cases and nothing else, and `none` when nothing enforces it.',
     '',
     'The layout follows MISRA C:2025 Addendum 6 and MISRust, which do this for Rust. There are no MISRA rows, because the MISRA rule text is paid and this project only cites what anyone can read.',
   ];
