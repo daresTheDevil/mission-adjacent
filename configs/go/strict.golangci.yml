@@ -134,7 +134,7 @@ linters:
         linters: [funlen]
       # Test fixtures are full of fake credentials. 16 of G101's 23 hits on
       # three public apps were.
-      - path: _test\.go
+      - path: _test\.go$
         linters: [gosec]
         text: "^G101:"
 

@@ -16,6 +16,11 @@ describe('the shipped configs', () => {
     expect(gosecRules(strict)).toEqual(['G109', 'G115', 'G602', ...security, 'G101', 'G103']);
   });
 
+  it('skip G101 in test files, and only G101', () => {
+    expect(strict).toContain('      - path: _test\\.go$\n        linters: [gosec]\n        text: "^G101:"\n');
+    expect(baseline).not.toContain('G101');
+  });
+
   it('list the revive rules', () => {
     expect(reviveRules(strict)).toEqual(['argument-limit', 'unconditional-recursion', 'modifies-parameter']);
   });
