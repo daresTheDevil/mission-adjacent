@@ -1,5 +1,16 @@
 # eslint-config-mission-adjacent
 
+## 0.6.0
+
+### Minor Changes
+
+- The Go configs turn on gosec's security rules. Baseline gets G201 and G202 for SQL built from strings, and G701 to G710 for untrusted data reaching SQL, a shell, a path, a URL, a page, a log, a mail server, a template, a decoder or a redirect. Strict adds G101 for credentials in the source, skipped in `_test.go`. Each rule cites OWASP ASVS 5.0.0 by requirement, with its CWE and 2025 Top 25 rank. No change to the ESLint rules. (#48)
+
+### Patch Changes
+
+- Updated dependencies
+  - eslint-plugin-mission-adjacent@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
