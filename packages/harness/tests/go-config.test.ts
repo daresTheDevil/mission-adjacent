@@ -10,9 +10,10 @@ const baseline = readFileSync(new URL('../../../configs/go/baseline.golangci.yml
 const rules = readFileSync(new URL('../../../configs/go/rules.go', import.meta.url), 'utf8');
 
 describe('the shipped configs', () => {
-  it('list the gosec rules, with G103 only in strict', () => {
-    expect(gosecRules(baseline)).toEqual(['G109', 'G115', 'G602']);
-    expect(gosecRules(strict)).toEqual(['G109', 'G115', 'G602', 'G103']);
+  it('list the gosec rules, with G101 and G103 only in strict', () => {
+    const security = ['G201', 'G202', 'G701', 'G702', 'G703', 'G704', 'G705', 'G706', 'G707', 'G708', 'G709', 'G710'];
+    expect(gosecRules(baseline)).toEqual(['G109', 'G115', 'G602', ...security]);
+    expect(gosecRules(strict)).toEqual(['G109', 'G115', 'G602', ...security, 'G101', 'G103']);
   });
 
   it('list the revive rules', () => {

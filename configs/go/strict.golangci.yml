@@ -26,7 +26,7 @@ linters:
     - exhaustive
     # Power of 10 rule 6: data at the smallest scope.
     - gochecknoglobals
-    # Integer conversions that overflow, and the like. Only the rules below.
+    # Integer conversions that overflow, and the security rules. Only the rules below.
     - gosec
     # Power of 10 rule 7: an error checked and then dropped.
     - nilerr
@@ -71,6 +71,35 @@ linters:
         - G115
         # Slice index out of range.
         - G602
+        # Security, OWASP ASVS 5.0.0. Each rule's requirement and CWE are in
+        # docs/applicability.md. All of them are proxies.
+        # SQL built with a format string.
+        - G201
+        # SQL built with +.
+        - G202
+        # Taint: request, URL, env or stdin data reaching a sink with no sanitizer.
+        # SQL injection.
+        - G701
+        # Command injection.
+        - G702
+        # Path traversal.
+        - G703
+        # SSRF.
+        - G704
+        # XSS.
+        - G705
+        # Log injection.
+        - G706
+        # SMTP injection.
+        - G707
+        # Template injection.
+        - G708
+        # Unsafe deserialization.
+        - G709
+        # Open redirect.
+        - G710
+        # Hardcoded credentials. Noisy, so strict only, and never in tests.
+        - G101
         # Power of 10 rule 9: no pointer arithmetic. unsafe is the only way in Go.
         - G103
     revive:
@@ -103,6 +132,11 @@ linters:
       # A table test is one long function on purpose.
       - path: _test\.go
         linters: [funlen]
+      # Test fixtures are full of fake credentials. 16 of G101's 23 hits on
+      # three public apps were.
+      - path: _test\.go
+        linters: [gosec]
+        text: "^G101:"
 
 issues:
   # The defaults cap and dedupe what gets reported. Show all of it.
