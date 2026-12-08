@@ -9,8 +9,9 @@
 
 Lint configs that push TypeScript, JavaScript, Vue, Go and Postgres migrations
 as close to safety-critical coding standards as the tooling allows. The rules
-come from NASA/JPL's Power of 10, JSF AV C++, AUTOSAR and the PostgreSQL manual,
-and each one names its source or says it has none.
+come from NASA/JPL's Power of 10, JSF AV C++, AUTOSAR, the PostgreSQL manual and,
+for Go's security rules, OWASP ASVS. Each one names its source or says it has
+none.
 
 One script installs it into a repo. What's already wrong in your TypeScript and
 Go gets frozen, so only new problems fail:
