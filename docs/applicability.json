@@ -2288,7 +2288,7 @@
       "id": "ASVS 1.2.4",
       "source": "OWASP ASVS 5.0.0",
       "location": "V1.2 Injection Prevention, L1",
-      "summary": "Database queries use parameters or an ORM, or are otherwise protected from SQL and other database injection.",
+      "summary": "Queries take data as parameters or go through an ORM, so data never becomes query syntax. Stored procedures too.",
       "rationale": [
         "security"
       ],
@@ -2340,7 +2340,7 @@
       "id": "ASVS 1.3.6",
       "source": "OWASP ASVS 5.0.0",
       "location": "V1.3 Sanitization, L2",
-      "summary": "Untrusted data used to call another service is checked against an allowlist of protocols, domains, paths and ports.",
+      "summary": "Before untrusted data decides where an outbound call goes, it's checked against a list of allowed schemes, hosts, paths and ports.",
       "rationale": [
         "security"
       ],
@@ -2382,13 +2382,13 @@
       "id": "ASVS 1.3.11",
       "source": "OWASP ASVS 5.0.0",
       "location": "V1.3 Sanitization, L2",
-      "summary": "User input is sanitized before it goes to a mail system, against SMTP or IMAP injection.",
+      "summary": "Input bound for a mail server is cleaned first, so it can't smuggle in mail protocol commands.",
       "rationale": [
         "security"
       ],
       "go": {
         "applies": "yes",
-        "why": "CWE-93, not in the 2025 Top 25. ASVS doesn't say headers, so this is a near match. G707 follows untrusted data into smtp.SendMail's sender and recipients, and Client.Mail and Rcpt. net/mail's parsers count as the fix. It doesn't check the message, so a header built from request data passes.",
+        "why": "CWE-93, not in the 2025 Top 25. ASVS doesn't say headers, so this is a near match. G707 follows untrusted data into smtp.SendMail's sender and recipients, and Client.Mail and Rcpt. net/mail's parsers count as the fix. net/smtp already refuses CR and LF in those addresses. G707 doesn't check the message, so a header built from request data passes.",
         "enforcedBy": [
           {
             "tool": "golangci-lint",
