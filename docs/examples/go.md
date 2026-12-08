@@ -1072,7 +1072,6 @@ import (
 func First(db *sql.DB, r *http.Request) (string, error) {
 	query := "SELECT name FROM users ORDER BY " + r.URL.Query().Get("sort") + " LIMIT 1"
 	var name string
-	// codeql[go/sql-injection] vulnerable on purpose, gosec has to flag it
 	err := db.QueryRowContext(r.Context(), query).Scan(&name)
 	return name, err
 }
@@ -1108,7 +1107,7 @@ func First(db *sql.DB, r *http.Request) (string, error) {
 golangci-lint says:
 
 ```text
-bad.go:13: G701: SQL injection via taint analysis (gosec)
+bad.go:12: G701: SQL injection via taint analysis (gosec)
 ```
 
 ## gosec-G702
@@ -1131,7 +1130,6 @@ import (
 // Ping hands the request's host to a shell.
 func Ping(r *http.Request) ([]byte, error) {
 	host := r.URL.Query().Get("host")
-	// codeql[go/command-injection] vulnerable on purpose, gosec has to flag it
 	return exec.CommandContext(r.Context(), "sh", "-c", "ping -c 1 "+host).Output()
 }
 ```
@@ -1167,7 +1165,7 @@ func Ping(ctx context.Context, r *http.Request) ([]byte, error) {
 golangci-lint says:
 
 ```text
-bad.go:12: G702: Command injection via taint analysis (gosec)
+bad.go:11: G702: Command injection via taint analysis (gosec)
 ```
 
 ## gosec-G703
@@ -1190,7 +1188,6 @@ import (
 
 // Read joins the request's name onto the folder. ../ climbs out of it.
 func Read(r *http.Request) ([]byte, error) {
-	// codeql[go/path-injection] vulnerable on purpose, gosec has to flag it
 	return os.ReadFile(filepath.Join("/srv/files", r.URL.Query().Get("name")))
 }
 ```
@@ -1227,7 +1224,7 @@ func Read(r *http.Request) (data []byte, err error) {
 golangci-lint says:
 
 ```text
-bad.go:12: G703: Path traversal via taint analysis (gosec)
+bad.go:11: G703: Path traversal via taint analysis (gosec)
 ```
 
 ## gosec-G704
@@ -1250,7 +1247,6 @@ func Fetch(r *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	// codeql[go/request-forgery] vulnerable on purpose, gosec has to flag it
 	return http.DefaultClient.Do(req)
 }
 ```
@@ -1294,7 +1290,7 @@ golangci-lint says:
 
 ```text
 bad.go:7: G704: SSRF via taint analysis (gosec)
-bad.go:12: G704: SSRF via taint analysis (gosec)
+bad.go:11: G704: SSRF via taint analysis (gosec)
 ```
 
 ## gosec-G705
@@ -1316,7 +1312,6 @@ import (
 
 // Greet writes the request's name into the page as HTML.
 func Greet(w http.ResponseWriter, r *http.Request) error {
-	// codeql[go/reflected-xss] vulnerable on purpose, gosec has to flag it
 	_, err := fmt.Fprintf(w, "<p>Hello, %s</p>", r.URL.Query().Get("name"))
 	return err
 }
@@ -1350,7 +1345,7 @@ func Greet(w http.ResponseWriter, r *http.Request) error {
 golangci-lint says:
 
 ```text
-bad.go:11: G705: XSS via taint analysis (gosec)
+bad.go:10: G705: XSS via taint analysis (gosec)
 ```
 
 ## gosec-G706
@@ -1613,7 +1608,6 @@ import "net/http"
 
 // Back redirects to whatever the request says, another site included.
 func Back(w http.ResponseWriter, r *http.Request) {
-	// codeql[go/unvalidated-url-redirection] vulnerable on purpose, gosec has to flag it
 	http.Redirect(w, r, r.URL.Query().Get("next"), http.StatusFound)
 }
 ```
@@ -1642,7 +1636,7 @@ func Back(w http.ResponseWriter, r *http.Request) {
 golangci-lint says:
 
 ```text
-bad.go:8: G710: Open redirect via taint analysis (gosec)
+bad.go:7: G710: Open redirect via taint analysis (gosec)
 ```
 
 ## govet

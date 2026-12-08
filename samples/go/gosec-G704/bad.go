@@ -8,6 +8,5 @@ func Fetch(r *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	// codeql[go/request-forgery] vulnerable on purpose, gosec has to flag it
 	return http.DefaultClient.Do(req)
 }
