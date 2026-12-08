@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/banner.png" alt="Mission critical, with critical crossed out and adjacent written under it. Mission critical standards for debatably critical missions. A Mars lander tipped over in the dirt gives a thumbs up next to an Acceptable stamp." width="100%">
+  <img src=".github/banner.png" alt="Mission critical, with critical crossed out and adjacent written under it. Mission critical standards for debatably critical code. A Mars lander tipped over in the dirt gives a thumbs up, and an Office of Acceptable Outcomes seal sits in the corner." width="100%">
 </p>
 
 # mission-adjacent
