@@ -2,14 +2,18 @@ package sample
 
 import (
 	"net/http"
+	"strings"
 	"text/template"
 )
 
-// Render parses the request's text as a template, so it can call what the template can.
-func Render(w http.ResponseWriter, r *http.Request) error {
-	tmpl, err := template.New("page").Parse(r.FormValue("layout"))
+// Subject parses the request's text as a template, with the request as its
+// data. {{.Header}} in it prints every header, cookies included.
+func Subject(r *http.Request) (string, error) {
+	tmpl, err := template.New("subject").Parse(r.FormValue("subject"))
 	if err != nil {
-		return err
+		return "", err
 	}
-	return tmpl.Execute(w, nil)
+	var out strings.Builder
+	err = tmpl.Execute(&out, r)
+	return out.String(), err
 }

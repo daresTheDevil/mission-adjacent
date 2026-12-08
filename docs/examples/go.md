@@ -1147,6 +1147,8 @@ import (
 )
 
 // Ping runs a fixed command. The request only picks which one.
+// ctx comes from the caller: G702 counts r.Context() as tainted and fires on it
+// even when every argument is fixed.
 func Ping(ctx context.Context, r *http.Request) ([]byte, error) {
 	host := "db.internal"
 	if r.URL.Query().Get("target") == "cache" {
@@ -1322,15 +1324,17 @@ func Greet(w http.ResponseWriter, r *http.Request) error {
 package sample
 
 import (
-	"fmt"
-	"html"
+	"html/template"
 	"net/http"
 )
 
-// Greet escapes the name before it goes into the page.
+// Greet lets html/template escape the name for where it lands in the page.
 func Greet(w http.ResponseWriter, r *http.Request) error {
-	_, err := fmt.Fprintf(w, "<p>Hello, %s</p>", html.EscapeString(r.URL.Query().Get("name")))
-	return err
+	tmpl, err := template.New("greet").Parse("<p>Hello, {{.}}</p>")
+	if err != nil {
+		return err
+	}
+	return tmpl.Execute(w, r.URL.Query().Get("name"))
 }
 ```
 
@@ -1412,7 +1416,8 @@ import (
 	"net/smtp"
 )
 
-// Notify mails whoever the request names. CRLF in it adds recipients or headers.
+// Notify mails the address the request sends, as given. net/smtp refuses CR
+// and LF in it, but nothing checks it's one well-formed mailbox.
 func Notify(r *http.Request) error {
 	to := r.FormValue("email")
 	msg := []byte("Subject: Welcome\r\n\r\nThanks for signing up.\r\n")
@@ -1450,7 +1455,7 @@ func Notify(r *http.Request) error {
 golangci-lint says:
 
 ```text
-bad.go:12: G707: SMTP command/header injection via taint analysis (gosec)
+bad.go:13: G707: SMTP command/header injection via taint analysis (gosec)
 ```
 
 ## gosec-G708
@@ -1467,16 +1472,20 @@ package sample
 
 import (
 	"net/http"
+	"strings"
 	"text/template"
 )
 
-// Render parses the request's text as a template, so it can call what the template can.
-func Render(w http.ResponseWriter, r *http.Request) error {
-	tmpl, err := template.New("page").Parse(r.FormValue("layout"))
+// Subject parses the request's text as a template, with the request as its
+// data. {{.Header}} in it prints every header, cookies included.
+func Subject(r *http.Request) (string, error) {
+	tmpl, err := template.New("subject").Parse(r.FormValue("subject"))
 	if err != nil {
-		return err
+		return "", err
 	}
-	return tmpl.Execute(w, nil)
+	var out strings.Builder
+	err = tmpl.Execute(&out, r)
+	return out.String(), err
 }
 ```
 
@@ -1487,17 +1496,20 @@ func Render(w http.ResponseWriter, r *http.Request) error {
 package sample
 
 import (
-	"html/template"
 	"net/http"
+	"strings"
+	"text/template"
 )
 
-// Render parses a fixed template. The request's text is only data.
-func Render(w http.ResponseWriter, r *http.Request) error {
-	tmpl, err := template.New("page").Parse("<p>{{.}}</p>")
+// Subject parses a fixed template. The request's name is only data.
+func Subject(r *http.Request) (string, error) {
+	tmpl, err := template.New("subject").Parse("Welcome, {{.}}")
 	if err != nil {
-		return err
+		return "", err
 	}
-	return tmpl.Execute(w, r.FormValue("layout"))
+	var out strings.Builder
+	err = tmpl.Execute(&out, r.FormValue("name"))
+	return out.String(), err
 }
 ```
 
@@ -1508,7 +1520,7 @@ func Render(w http.ResponseWriter, r *http.Request) error {
 golangci-lint says:
 
 ```text
-bad.go:10: G708: Server-side template injection via taint analysis (gosec)
+bad.go:12: G708: Server-side template injection via taint analysis (gosec)
 ```
 
 ## gosec-G709

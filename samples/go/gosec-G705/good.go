@@ -1,13 +1,15 @@
 package sample
 
 import (
-	"fmt"
-	"html"
+	"html/template"
 	"net/http"
 )
 
-// Greet escapes the name before it goes into the page.
+// Greet lets html/template escape the name for where it lands in the page.
 func Greet(w http.ResponseWriter, r *http.Request) error {
-	_, err := fmt.Fprintf(w, "<p>Hello, %s</p>", html.EscapeString(r.URL.Query().Get("name")))
-	return err
+	tmpl, err := template.New("greet").Parse("<p>Hello, {{.}}</p>")
+	if err != nil {
+		return err
+	}
+	return tmpl.Execute(w, r.URL.Query().Get("name"))
 }

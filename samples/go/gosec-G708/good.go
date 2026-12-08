@@ -1,15 +1,18 @@
 package sample
 
 import (
-	"html/template"
 	"net/http"
+	"strings"
+	"text/template"
 )
 
-// Render parses a fixed template. The request's text is only data.
-func Render(w http.ResponseWriter, r *http.Request) error {
-	tmpl, err := template.New("page").Parse("<p>{{.}}</p>")
+// Subject parses a fixed template. The request's name is only data.
+func Subject(r *http.Request) (string, error) {
+	tmpl, err := template.New("subject").Parse("Welcome, {{.}}")
 	if err != nil {
-		return err
+		return "", err
 	}
-	return tmpl.Execute(w, r.FormValue("layout"))
+	var out strings.Builder
+	err = tmpl.Execute(&out, r.FormValue("name"))
+	return out.String(), err
 }
