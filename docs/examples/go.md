@@ -1560,7 +1560,8 @@ type Order struct {
 	Items []string
 }
 
-// Decode reads JSON into one fixed type.
+// Decode reads JSON, which carries no type information from the sender.
+// G709 doesn't check encoding/json.
 func Decode(r *http.Request) (Order, error) {
 	var order Order
 	err := json.Unmarshal([]byte(r.FormValue("order")), &order)
