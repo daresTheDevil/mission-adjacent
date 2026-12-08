@@ -14,9 +14,9 @@ export type Applies = 'yes' | 'partial' | 'no';
  * depends on the platform, it's about code quality, people misread the code,
  * or someone can attack it.
  */
-export type Rationale = 'runtime' | 'env' | 'quality' | 'confusion' | 'security';
+export type Rationale = (typeof RATIONALES)[number];
 
-const RATIONALES: readonly Rationale[] = ['runtime', 'env', 'quality', 'confusion', 'security'];
+const RATIONALES = ['runtime', 'env', 'quality', 'confusion', 'security'] as const;
 export type CoreExport = 'spine' | 'default' | 'loud';
 /** An opt-in industry layer. Its TypeScript export is spread after the core ones. */
 export type Layer = 'gaming';
