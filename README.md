@@ -371,6 +371,12 @@ deep properties, like "this loop ends" or "this cache stays bounded", are left
 for review. The rungs above it exist to keep that pile small.
 [`docs/design.md`](docs/design.md) has the long version.
 
+## Buying software
+
+Most of what a small shop runs, it bought. [`docs/vendor-questions.md`](docs/vendor-questions.md)
+is what to ask a vendor about how their code gets built, checked and patched,
+with each question tied to a public source.
+
 ## Packages
 
 | Package | Shipped | What |
