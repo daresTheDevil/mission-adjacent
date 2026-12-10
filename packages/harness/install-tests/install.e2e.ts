@@ -820,6 +820,11 @@ describe('a failure changes nothing', () => {
     fails(scratch({ files: { 'scripts/deploy.ps1': PS_CLEAN } }), ['--rigor', 'baseline', ...fromRelease()], /PowerShell 7\.4\.5 is too old\. It needs 7\.4\.6 or later/, env);
   });
 
+  it('when the repo has PowerShell and there is no pwsh', () => {
+    const env = { ...process.env, PATH: (process.env.PATH ?? '').split(':').filter((dir) => !existsSync(join(dir, 'pwsh'))).join(':') };
+    fails(scratch({ files: { 'scripts/deploy.ps1': PS_CLEAN } }), ['--rigor', 'baseline', ...fromRelease()], /found PowerShell files but no pwsh on PATH/, env);
+  });
+
   it('when the repo has its own PSScriptAnalyzer settings', () => {
     const files = { 'scripts/deploy.ps1': PS_CLEAN, [PS_SETTINGS]: "@{ IncludeRules = @('PSAvoidUsingWriteHost') }\n" };
     fails(scratch({ files }), ['--rigor', 'baseline', ...fromRelease()], /PSScriptAnalyzerSettings\.psd1 is already there and isn't from this installer/);
