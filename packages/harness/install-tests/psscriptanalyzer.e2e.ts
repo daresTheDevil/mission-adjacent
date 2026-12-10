@@ -128,6 +128,13 @@ describe('the freeze', () => {
     expect(run.out).toContain('scripts/b.psm1:3:5: PSAvoidUsingInvokeExpression');
   });
 
+  it('lints a file whose name has wildcard characters in it', async () => {
+    const dir = repo('baseline', { 'deploy[1].ps1': INVOKE('One') });
+    const run = await wrapper(dir, ['-All']);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('deploy[1].ps1:3:5: PSAvoidUsingInvokeExpression');
+  });
+
   it('skips what git ignores', async () => {
     const dir = repo('baseline', { 'a.ps1': CLEAN, '.gitignore': 'out/\n' });
     await wrapper(dir, ['-Freeze']);

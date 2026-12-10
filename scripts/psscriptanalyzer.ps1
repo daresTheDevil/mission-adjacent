@@ -206,7 +206,9 @@ function Invoke-Lint {
     }
     $resolved = (Resolve-Path -LiteralPath $SettingsPath).ProviderPath
     $found = foreach ($name in $File) {
-        foreach ($record in (Invoke-ScriptAnalyzer -Path $name -Settings $resolved)) {
+        # -Path takes wildcards, so deploy[1].ps1 would match nothing and pass.
+        $literal = [WildcardPattern]::Escape($name)
+        foreach ($record in (Invoke-ScriptAnalyzer -Path $literal -Settings $resolved)) {
             [pscustomobject]@{
                 file     = $name
                 line     = $record.Line
