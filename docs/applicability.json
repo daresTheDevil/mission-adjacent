@@ -65,6 +65,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "partial",
+        "why": "PowerShell has no goto. Labeled break and continue can leave nested loops. Recursion is legal and nothing here flags it.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -91,6 +97,12 @@
         "why": "`for {}` is the unbounded form, and `for range ch` runs until someone closes the channel. Nothing checks a bound.",
         "enforcedBy": [],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Loops over pipelines and collections are bounded by their input. while and do loops aren't, and nothing here checks them.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -110,6 +122,12 @@
       "go": {
         "applies": "no",
         "why": "Garbage collected, same as TypeScript. Allocation is implicit and escape analysis decides heap or stack.",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "Managed .NET runtime. Allocation and garbage collection aren't the script's to control.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -146,6 +164,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Functions grow like anywhere else. PSScriptAnalyzer has no length rule, and nothing here adds one.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -170,6 +194,12 @@
       "go": {
         "applies": "yes",
         "why": "Language-neutral. A guard clause that returns an error is the Go spelling. Nothing counts them.",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Parameter validation attributes and Pester tests are the nearest thing. Nothing checks how many there are.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -207,6 +237,28 @@
           {
             "tool": "golangci-lint",
             "rule": "gochecknoglobals",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Variables are dynamically scoped: a child scope reads its caller's. The global scope outlives the script. The three rules catch `$global:`, `function global:` and `-Scope Global` aliases, not `$script:` state or dot-sourcing.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidGlobalVars",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidGlobalFunctions",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidGlobalAliases",
             "in": "baseline"
           }
         ],
@@ -262,6 +314,18 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "partial",
+        "why": "Most cmdlet errors are non-terminating: the script logs them and keeps going unless `$ErrorActionPreference = 'Stop'` or `-ErrorAction Stop`. Nothing checks either is set. An empty catch, which throws the error away, is flagged.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidUsingEmptyCatchBlock",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -298,6 +362,12 @@
         "why": "No preprocessor. `//go:build` is the conditional compilation, and nothing checks a constraint is justified. Review: \"Every `//go:build` constraint says why in a comment.\"",
         "enforcedBy": [],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "No preprocessor.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -325,6 +395,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "No pointers in script. Add-Type can compile C# that has them, and nothing here looks inside it.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -378,6 +454,123 @@
           }
         ],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "PSScriptAnalyzer is the analyzer, and the settings list each rule by name. These are the rules that catch code that runs and does the wrong thing, or code that does nothing.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "PossibleIncorrectComparisonWithNull",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "PossibleIncorrectUsageOfAssignmentOperator",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "PossibleIncorrectUsageOfRedirectionOperator",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "MisleadingBacktick",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidDefaultValueForMandatoryParameter",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidDefaultValueSwitchParameter",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidInvokingEmptyMembers",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidMultipleTypeAttributes",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidNullOrEmptyHelpMessageAttribute",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidOverwritingBuiltInCmdlets",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidReservedWordsAsFunctionNames",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "ReservedCmdletChar",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "ReservedParams",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "ShouldProcess",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "UseCmdletCorrectly",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "UseConsistentParameterSetName",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "UseLiteralInitializerForHashtable",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "UseProcessBlockForPipelineCommand",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "UseSingleValueFromPipelineParameter",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "UseUsingScopeModifierInNewRunspaces",
+            "in": "baseline"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "UseDeclaredVarsMoreThanAssignments",
+            "in": "strict"
+          },
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "ReviewUnusedParameter",
+            "in": "strict"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -412,6 +605,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Same as P10-4. No length rule.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -443,6 +642,12 @@
             "in": "baseline"
           }
         ],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "PSScriptAnalyzer has no complexity rule, and nothing here adds one.",
+        "enforcedBy": [],
         "proxy": false
       }
     },
@@ -492,6 +697,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "partial",
+        "why": "Validate* parameter attributes and Set-StrictMode do run-time checking. Nothing checks they're used.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -525,6 +736,12 @@
           }
         ],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "PSScriptAnalyzer has no parameter count rule.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -544,6 +761,12 @@
       "go": {
         "applies": "partial",
         "why": "Applies as written, and its own exception covers guard clauses. `if err != nil { return err }` is how Go reads. Not shipped, same as TypeScript (ADR 0006).",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "partial",
+        "why": "return, throw and exit all leave a function, and any uncaptured output is returned too. Nothing checks exits.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -598,6 +821,18 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Errors arrive as exceptions or in `$Error` and `-ErrorVariable`. A non-terminating error is skipped by default, and nothing checks for that. An empty catch is flagged.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidUsingEmptyCatchBlock",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -636,6 +871,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Recursion is legal, and nothing here flags it.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -668,6 +909,12 @@
       "go": {
         "applies": "no",
         "why": "Every variable starts at \"the zero value for its type\" (Go spec, The zero value). A nil map or pointer panics, it doesn't read garbage.",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Reading a variable that was never set gives `$null`, silently, unless `Set-StrictMode -Version 1` or later is on. Nothing checks StrictMode is on.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -703,6 +950,12 @@
           }
         ],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Nothing in PSScriptAnalyzer flags bare numbers.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -722,6 +975,12 @@
       "go": {
         "applies": "partial",
         "why": "No pointer arithmetic, but `***T` compiles. Nothing counts levels.",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "No pointers.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -775,6 +1034,12 @@
           }
         ],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Conversions are everywhere and quiet: `[int]2.5` is 2, `[int]3.5` is 4, and `[int]::MaxValue + 1` turns into a Double. Nothing flags them.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -802,6 +1067,12 @@
       "go": {
         "applies": "partial",
         "why": "Labels serve break, continue and goto. A switch has no labels. With goto banned, they only break out of nested loops, which AV 189 allows. Nothing checks which.",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "partial",
+        "why": "Labels exist only on loops and switch, for break and continue. Nothing restricts them.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -839,6 +1110,12 @@
           }
         ],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "No goto.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -872,6 +1149,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "switch has a default clause and an enum can be switched on. Nothing checks every value is handled.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -893,6 +1176,12 @@
         "why": "Same as Power of 10 rule 3. Garbage collected.",
         "enforcedBy": [],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "Managed runtime, same as P10-3.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -912,6 +1201,12 @@
       "go": {
         "applies": "partial",
         "why": "`int`, `uint` and `uintptr` are 32 or 64 bits by platform. Fixed-size types exist. Banning `int` would fire on every loop counter, so nothing does.",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "[int] is Int32 and [long] is Int64 on every platform.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -957,6 +1252,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "partial",
+        "why": "The reverse problem: any value a function doesn't capture or send to `$null` becomes part of what it returns. Nothing flags either way.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -989,6 +1290,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Integer arithmetic that overflows widens to a Double instead of wrapping or failing. Nothing flags it.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -1027,6 +1334,12 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Same as JSF AV 119.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -1056,6 +1369,12 @@
         "why": "Same as JSF AV 142. Zero values.",
         "enforcedBy": [],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "Managed runtime. Unset variables are covered by JSF AV 142.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -1083,6 +1402,12 @@
         "why": "Garbage collected, and there's no delete. Bodies, rows and files still need a deferred Close, and bodyclose, sqlclosecheck and rowserrcheck check those. They ship as mine, since this rule is about new and delete.",
         "enforcedBy": [],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "No new or delete.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -1102,6 +1427,12 @@
       "go": {
         "applies": "no",
         "why": "Same as Power of 10 rule 3.",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "no",
+        "why": "Managed runtime, same as P10-3.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -1147,6 +1478,18 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Automatic variables like `$input`, `$_` and `$args` already have a job, and assigning one breaks whatever reads it next. Reusing your own variable or parameter for a second purpose isn't flagged.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidAssignmentToAutomaticVariable",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -1183,6 +1526,18 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "try and catch handle terminating errors. Non-terminating ones skip both unless `-ErrorAction Stop` is set. An empty catch is flagged.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidUsingEmptyCatchBlock",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -1210,6 +1565,12 @@
         "why": "Goroutines share memory. govet's copylocks catches a lock passed by value, a different rule. Review: \"Every Lock has its deferred Unlock on the next line, in the same function.\"",
         "enforcedBy": [],
         "proxy": false
+      },
+      "powershell": {
+        "applies": "partial",
+        "why": "Runspaces, `Start-ThreadJob` and `ForEach-Object -Parallel` share .NET objects across threads. Nothing checks locks. `$using:` copies a value in, and a missing one is flagged under P10-10.",
+        "enforcedBy": [],
+        "proxy": false
       }
     },
     {
@@ -1229,6 +1590,12 @@
       "go": {
         "applies": "yes",
         "why": "Any language with Boolean decisions. `go test -cover` measures statements, not MC/DC.",
+        "enforcedBy": [],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Pester reports line coverage, not MC/DC.",
         "enforcedBy": [],
         "proxy": false
       }
@@ -1264,6 +1631,12 @@
             "note": "ships at 20; needs min-complexity: 15 to match"
           }
         ],
+        "proxy": false
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Same as JSF AV 3. No complexity rule.",
+        "enforcedBy": [],
         "proxy": false
       }
     },
@@ -2334,6 +2707,18 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "Calling a native command with `&` or Start-Process passes arguments separately. Building a command line as a string and running it with Invoke-Expression doesn't. The rule flags every Invoke-Expression, tainted or not.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidUsingInvokeExpression",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -2481,6 +2866,18 @@
           }
         ],
         "proxy": true
+      },
+      "powershell": {
+        "applies": "yes",
+        "why": "A secret written into a script usually ends up in `ConvertTo-SecureString -AsPlainText`. The rule catches that call. A plain string in a variable, a URL or a here-string passes.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidUsingConvertToSecureStringWithPlainText",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
       }
     },
     {
@@ -2503,6 +2900,69 @@
         ],
         "proxy": true
       }
+    },
+    {
+      "id": "ASVS 1.3.2",
+      "source": "OWASP ASVS 5.0.0",
+      "location": "V1.3 Sanitization, L1",
+      "summary": "Avoid eval and other dynamic code execution. Where there's no alternative, user input in it is sanitized first.",
+      "rationale": [
+        "security"
+      ],
+      "powershell": {
+        "applies": "yes",
+        "why": "CWE-95. Invoke-Expression is PowerShell's eval. The rule flags it by name with no taint analysis, so a constant string fires and `[scriptblock]::Create($text)` or `& ([scriptblock]::Create(...))` passes.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidUsingInvokeExpression",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "ASVS 11.4.1",
+      "source": "OWASP ASVS 5.0.0",
+      "location": "V11.4 Hashing and Hash-based Functions, L1",
+      "summary": "Only approved hash functions for cryptographic uses, signatures, HMAC, KDF and random bit generation included. MD5 isn't used for any cryptographic purpose.",
+      "rationale": [
+        "security"
+      ],
+      "powershell": {
+        "applies": "yes",
+        "why": "The rule flags a constant MD5 or SHA1 given to any command's -Algorithm, like Get-FileHash. `[Security.Cryptography.MD5]::Create()` passes, and so does an algorithm in a variable. It can't tell a checksum from a signature, so a non-crypto MD5 fires too.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidUsingBrokenHashAlgorithms",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
+      }
+    },
+    {
+      "id": "ASVS 12.3.1",
+      "source": "OWASP ASVS 5.0.0",
+      "location": "V12.3 General Service to Service Communication Security, L2",
+      "summary": "An encrypted protocol like TLS for every inbound and outbound connection, with no fallback to an unencrypted one.",
+      "rationale": [
+        "security"
+      ],
+      "powershell": {
+        "applies": "yes",
+        "why": "Invoke-WebRequest and Invoke-RestMethod refuse to send credentials over plain HTTP unless `-AllowUnencryptedAuthentication` is passed. The rule flags that switch. An `http://` URL with no credentials passes, and so does WinRM without SSL.",
+        "enforcedBy": [
+          {
+            "tool": "psscriptanalyzer",
+            "rule": "AvoidUsingAllowUnencryptedAuthentication",
+            "in": "baseline"
+          }
+        ],
+        "proxy": true
+      }
     }
   ],
   "notFromAStandard": {
@@ -2515,6 +2975,18 @@
     "golangci-lint/sqlclosecheck": "Mine, same as bodyclose. Rows and statements left open hold a database connection.",
     "mission-adjacent/cognitive-complexity": "Campbell's Cognitive Complexity, with Sonar's default of 15. No safety standard defines it. It ships because plain cyclomatic complexity can't tell a flat run of defaults from real nesting, and the message says whose number it is.",
     "mission-adjacent/require-disable-reason": "Mine. A disable comment or inline rule config has to name its rules and say why after ` -- `, so a reviewer can tell what was waved through. The same as golangci-lint/nolintlint with require-specific and require-explanation.",
+    "psscriptanalyzer/AvoidShouldContinueWithoutForce": "PSScriptAnalyzer's call. A ShouldContinue prompt with no -Force can't run unattended, so a scheduled job hangs on it.",
+    "psscriptanalyzer/AvoidUsingCmdletAliases": "Strict, for readability. `gci` and `%` mean nothing to whoever reads it next, and an alias can mean something else on another machine. Microsoft's guidance, not a standard.",
+    "psscriptanalyzer/AvoidUsingComputerNameHardcoded": "PSScriptAnalyzer's call. A host name in `-ComputerName` pins the script to one machine and names it to anyone who reads the repo.",
+    "psscriptanalyzer/AvoidUsingPlainTextForPassword": "PowerShell's own convention: a password parameter is a SecureString or PSCredential, so it doesn't sit in a plain string in history and logs. No standard I cite says it about parameters. It fires on any untyped or string parameter whose name contains Password, Passphrase or Cred.",
+    "psscriptanalyzer/AvoidUsingPositionalParameters": "Strict, for readability: named parameters say what each argument is. It fires on calls with three or more positional arguments.",
+    "psscriptanalyzer/AvoidUsingUsernameAndPasswordParams": "Same convention: a username and password arrive together as one PSCredential.",
+    "psscriptanalyzer/AvoidUsingWMICmdlet": "Strict. The WMI cmdlets are deprecated and gone from PowerShell 7. Get-CimInstance replaces them.",
+    "psscriptanalyzer/AvoidUsingWriteHost": "Strict. Write-Host goes to the console, not the pipeline, so callers and logs can't capture it. Write-Output, Write-Verbose or Write-Information instead.",
+    "psscriptanalyzer/UseApprovedVerbs": "Strict. Import-Module warns on unapproved verbs, and people find commands by verb. Code other people call should use the approved list.",
+    "psscriptanalyzer/UseConsistentParametersKind": "Strict, my call: parameters go in a param() block, never inline, so every function reads the same way.",
+    "psscriptanalyzer/UseShouldProcessForStateChangingFunctions": "Strict. A function named Set-, New-, Remove- and the like should support -WhatIf, so someone can see what it would change before it does.",
+    "psscriptanalyzer/UseSupportsShouldProcess": "Strict. Hand-rolled -WhatIf and -Confirm parameters instead of SupportsShouldProcess, which don't pass down to the cmdlets the function calls.",
     "squawk/adding-required-field": "squawk's default. A new NOT NULL column with no default fails on a table with rows, and old code's inserts fail once it's there. Postgres reports both, but no manual page says to avoid it.",
     "squawk/ban-alter-identity": "Not in the manual. It's a deploy rule: code that's still running inserts the way it did before, and changing identity can make those inserts fail. squawk's default.",
     "squawk/ban-drop-column": "Not in the manual. It's a deploy rule: code that's still running still reads the column, and the data doesn't come back. squawk's default.",

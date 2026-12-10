@@ -7,7 +7,7 @@ const NO_CONFIGS: Configs = { spine: {}, default: { eqeqeq: 'error' }, loud: {} 
 
 const reviewOnly: LanguageVerdict = { applies: 'yes', why: 'Read it.', enforcedBy: [], proxy: false };
 
-function row(stacks: Partial<Pick<Row, 'typescript' | 'postgres' | 'go' | 'python'>>): Row {
+function row(stacks: Partial<Pick<Row, 'typescript' | 'postgres' | 'go' | 'powershell' | 'python'>>): Row {
   return { id: 'X-1', source: 'Src', location: 'p.1', summary: 'Say it.', rationale: ['quality'], ...stacks };
 }
 
@@ -174,6 +174,45 @@ describe('problems', () => {
       expect(problems(table(row({ go: g404 })), [], NO_CONFIGS, resolvers)).toEqual([
         'X-1: only a gaming row can name the gaming layer',
       ]);
+    });
+  });
+
+  describe('once PowerShell has a config', () => {
+    const resolvers = { powershell: { isOn: () => true, strict: [] } };
+    const pssa = (rule: string, at: 'baseline' | 'gaming' = 'baseline'): LanguageVerdict => ({
+      ...reviewOnly,
+      enforcedBy: [{ tool: 'psscriptanalyzer', rule, in: at }],
+    });
+
+    it('fails a core row with a TypeScript verdict and no PowerShell verdict', () => {
+      expect(problems(table(row({ typescript: reviewOnly })), [], NO_CONFIGS, resolvers)).toEqual([
+        'X-1: has a TypeScript verdict and no PowerShell verdict',
+      ]);
+    });
+
+    it('leaves a layer row alone, since PowerShell has no layers', () => {
+      const layered: Row = { ...row({ typescript: reviewOnly }), layer: 'gaming' };
+      expect(problems(table(layered), [], NO_CONFIGS, resolvers)).toEqual([]);
+    });
+
+    it('asks the resolver whether a PSScriptAnalyzer rule is on', () => {
+      const onlyInvoke = { powershell: { isOn: (_t: unknown, rule: string) => rule === 'AvoidUsingInvokeExpression', strict: [] } };
+      expect(problems(table(row({ powershell: pssa('AvoidUsingInvokeExpression') })), [], NO_CONFIGS, onlyInvoke)).toEqual([]);
+      expect(problems(table(row({ powershell: pssa('AvoidUsingWriteHost') })), [], NO_CONFIGS, onlyInvoke)).toEqual([
+        "X-1: psscriptanalyzer AvoidUsingWriteHost isn't on in powershell baseline",
+      ]);
+    });
+
+    it('refuses a PSScriptAnalyzer rule under another stack', () => {
+      expect(problems(table(row({ go: pssa('AvoidUsingInvokeExpression') })), [], NO_CONFIGS, resolvers)).toEqual([
+        "X-1: psscriptanalyzer isn't a go tool",
+      ]);
+    });
+
+    it('renders a PowerShell line after Go', () => {
+      const lines = render(table(row({ go: reviewOnly, powershell: pssa('AvoidUsingInvokeExpression') }))).split('\n');
+      const stacks = lines.filter((line) => line.startsWith('| X-1 ')).map((line) => line.split(' | ')[4]);
+      expect(stacks).toEqual(['Go', 'PowerShell']);
     });
   });
 
