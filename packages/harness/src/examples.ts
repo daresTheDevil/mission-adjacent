@@ -17,6 +17,8 @@ export interface Example {
   readonly rule: string;
   /** The lowest rigor it fired at, or the layer that turns it on. */
   readonly rigor: Rigor | Layer;
+  /** The bad sample's file name, like `bad.go`. PowerShell has `.ps1` and `.psm1`. */
+  readonly file: string;
   readonly bad: string;
   /** What the tool reported on the bad sample for this rule. */
   readonly findings: readonly Finding[];
@@ -33,8 +35,6 @@ export interface Page {
   readonly tool: Tool;
   /** Code fence language. */
   readonly lang: string;
-  /** Sample file extension, with the dot. */
-  readonly ext: string;
   readonly examples: readonly Example[];
 }
 
@@ -48,7 +48,7 @@ function joinAnd(items: readonly string[]): string {
 /** Throws when neither a row nor a reason covers the rule. check:applicability fails on that first. */
 export function citation(table: Table, tool: Tool, rule: string): string {
   const cited = table.rows.filter((row) =>
-    [row.typescript, row.postgres, row.go, row.python].some((verdict) =>
+    [row.typescript, row.postgres, row.go, row.powershell, row.python].some((verdict) =>
       verdict?.enforcedBy.some((e) => 'tool' in e && e.tool === tool && e.rule === rule),
     ),
   );
@@ -120,7 +120,7 @@ function renderExample(page: Page, example: Example): string[] {
   }
   const rigor = { baseline: 'Baseline.', strict: 'Strict only.', gaming: 'Gaming layer, at either rigor.' }[example.rigor];
   const said = example.findings
-    .flatMap((f) => wrap(`bad${page.ext}:${String(f.line)}: ${f.message}`))
+    .flatMap((f) => wrap(`${example.file}:${String(f.line)}: ${f.message}`))
     .join('\n');
   const code =
     example.good === undefined

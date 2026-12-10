@@ -4,6 +4,17 @@ import { citation, renderPage } from '../src/examples.js';
 import type { Example, Page } from '../src/examples.js';
 import type { Row, Table } from '../src/applicability.js';
 
+function psRow(id: string, rule: string): Row {
+  return {
+    id,
+    source: 'Src',
+    location: 'p.1',
+    summary: 'Say it.',
+    rationale: ['security'],
+    powershell: { applies: 'yes', why: 'Yes.', enforcedBy: [{ tool: 'psscriptanalyzer', rule, in: 'baseline' }], proxy: true },
+  };
+}
+
 function row(id: string, rule: string): Row {
   return {
     id,
@@ -28,6 +39,13 @@ describe('citation', () => {
     );
   });
 
+  it('finds a PowerShell row', () => {
+    const withPs: Table = { ...table, rows: [...table.rows, psRow('ASVS 1.3.2', 'AvoidUsingInvokeExpression')] };
+    expect(citation(withPs, 'psscriptanalyzer', 'AvoidUsingInvokeExpression')).toBe(
+      'Cited by ASVS 1.3.2 in [applicability](../applicability.md).',
+    );
+  });
+
   it('gives the reason for a rule no standard backs', () => {
     expect(citation(table, 'golangci-lint', 'nolintlint')).toBe('Not from a standard. Mine. Say why.');
   });
@@ -40,6 +58,7 @@ describe('citation', () => {
 const errcheck: Example = {
   rule: 'errcheck',
   rigor: 'baseline',
+  file: 'bad.go',
   bad: 'package sample\n\nfunc F() { os.Remove("x") }\n',
   findings: [{ line: 3, message: 'Error return value of `os.Remove` is not checked' }],
   good: 'package sample\n\nfunc F() error { return os.Remove("x") }\n',
@@ -52,7 +71,6 @@ const page: Page = {
   intro: 'What each check flags.',
   tool: 'golangci-lint',
   lang: 'go',
-  ext: '.go',
   examples: [errcheck, { ...errcheck, rule: 'gosec-G115', rigor: 'strict', good: undefined }],
 };
 
@@ -93,6 +111,12 @@ describe('renderPage', () => {
     expect(lines.every((line) => line.length <= 80)).toBe(true);
     expect(lines[0]).toMatch(/^bad\.go:2: word/);
     expect(lines[1]).toMatch(/^  word/);
+  });
+
+  it("names each finding's own sample file, for a stack with more than one extension", () => {
+    const module = { ...errcheck, file: 'bad.psm1', findings: [{ line: 1, message: 'Avoid creating functions with a Global scope.' }] };
+    const text = renderPage({ ...page, examples: [module] });
+    expect(text).toContain('bad.psm1:1: Avoid creating functions with a Global scope.');
   });
 
   it('refuses a bad sample that fired nothing', () => {
