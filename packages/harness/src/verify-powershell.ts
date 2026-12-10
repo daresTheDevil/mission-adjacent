@@ -2,7 +2,7 @@
  * verify-powershell
  *
  * Runs the pinned PSScriptAnalyzer on each sample in
- * `samples/powershell/<rule>/{bad,good}.ps1`, once with the baseline settings
+ * `samples/powershell/<rule>/{bad,good}.ps1` (or `.psm1`), once with the baseline settings
  * and once with strict. A bad sample has to fire its rule under strict, and
  * under baseline exactly when it isn't one strict adds. A good sample has to
  * leave both silent.
@@ -13,7 +13,7 @@
  * changes a rule turns CI red.
  */
 import type { Rigor } from './applicability.js';
-import { WRAPPER_PATH, includedRules, lint, lintSamples, readPowerShellSamples, ruleOf } from './psscriptanalyzer.js';
+import { WRAPPER_PATH, folderOf, includedRules, lint, lintSamples, readPowerShellSamples, ruleOf } from './psscriptanalyzer.js';
 import type { Finding } from './psscriptanalyzer.js';
 import type { Sample } from './samples.js';
 
@@ -52,23 +52,27 @@ function check(sample: Sample, results: Results): Checked {
   return { sample, results, pass: fires(strict) && fires(baseline) !== STRICT_ONLY.has(sample.rule) };
 }
 
-function coverageErrors(folders: ReadonlySet<string>): string[] {
+function coverageErrors(samples: readonly Sample[]): string[] {
   const strict = new Set(includedRules('strict'));
-  const folderRules = new Set([...folders].map(ruleOf));
+  const folders = new Set(samples.map((sample) => sample.rule));
+  const withGood = new Set(samples.filter((sample) => sample.kind === 'good').map((sample) => sample.rule));
   return [
     ...[...strict]
-      .filter((rule) => !folderRules.has(rule))
-      .map((rule) => `strict runs ${rule} and samples/powershell/${rule.replace(/^PS/, '')}/ doesn't exist.`),
+      .filter((rule) => !folders.has(folderOf(rule)))
+      .map((rule) => `strict runs ${rule} and samples/powershell/${folderOf(rule)}/ doesn't exist.`),
     ...[...folders]
       .filter((folder) => !strict.has(ruleOf(folder)))
       .map((folder) => `samples/powershell/${folder}/ is for something strict doesn't run.`),
+    ...[...folders]
+      .filter((folder) => !withGood.has(folder))
+      .map((folder) => `samples/powershell/${folder}/ has no good sample. Every rule needs code it leaves alone.`),
   ];
 }
 
 function renderTable(rows: readonly Checked[]): string[] {
   const header = ['sample', ...RIGORS, 'result'];
   const list = (findings: readonly Finding[]): string =>
-    [...new Set(findings.map((finding) => finding.rule.replace(/^PS/, '')))].sort().join(', ') || '-';
+    [...new Set(findings.map((finding) => finding.rule))].sort().join(', ') || '-';
   const body = rows.map((row) => [row.sample.path, ...row.results.map(list), row.pass ? 'PASS' : 'FAIL']);
   const widths = header.map((head, col) => Math.max(head.length, ...body.map((cells) => (cells[col] ?? '').length)));
   const fmt = (cells: string[]): string => cells.map((cell, col) => cell.padEnd(widths[col] ?? 0)).join('  ');
@@ -88,7 +92,7 @@ function main(): void {
     console.log(line);
   }
   const failures = rows.filter((row) => !row.pass);
-  const coverage = coverageErrors(new Set(samples.map((sample) => sample.rule)));
+  const coverage = coverageErrors(samples);
   for (const error of coverage) {
     console.error(error);
   }

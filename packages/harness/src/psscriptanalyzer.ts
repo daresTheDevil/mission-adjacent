@@ -34,6 +34,14 @@ export function ruleOf(folder: string): string {
   return `PS${folder}`;
 }
 
+/** The other way. Throws on a name without the prefix, like a parse error's ID. */
+export function folderOf(rule: string): string {
+  if (!rule.startsWith('PS')) {
+    throw new Error(`${rule} isn't a PSScriptAnalyzer rule name, so it has no sample folder`);
+  }
+  return rule.slice('PS'.length);
+}
+
 export function readPowerShellSamples(): Sample[] {
   return readSamples(SAMPLES_DIR, '.ps1', '.psm1');
 }
@@ -59,7 +67,7 @@ export function lint(rigor: Rigor, path: string): Finding[] {
 /** The wrapper itself, which every PowerShell repo lints as its own code. */
 export const WRAPPER_PATH = WRAPPER;
 
-/** Findings per sample path, `<rule>/<kind>.ps1`, under one rigor's settings. */
+/** Findings per sample path, `<rule>/<kind>.ps1` or `.psm1`, under one rigor's settings. */
 export function lintSamples(rigor: Rigor): Map<string, Finding[]> {
   const byPath = new Map<string, Finding[]>();
   for (const finding of lint(rigor, STACK)) {

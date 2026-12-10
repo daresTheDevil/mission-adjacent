@@ -16,7 +16,7 @@ import plugin from 'eslint-plugin-mission-adjacent';
 import { problems, render, toolRuleId } from './applicability.js';
 import type { Layer, ResolvedRules, Rigor, StackResolver, Table } from './applicability.js';
 import { configText as goConfigText, firingFolders, foldersFor } from './golangci.js';
-import { firingFolders as psFiringFolders, includedRules as psIncludedRules } from './psscriptanalyzer.js';
+import { folderOf, firingFolders as psFiringFolders, includedRules as psIncludedRules } from './psscriptanalyzer.js';
 import { firesOnSample, sampledRules } from './squawk.js';
 
 const docs = fileURLToPath(new URL('../../../docs/', import.meta.url));
@@ -98,7 +98,7 @@ function powershellResolver(): StackResolver {
   };
   return {
     isOn: (tool, rule, at) => tool === 'psscriptanalyzer' && at !== 'gaming' && firingAt(at).has(rule),
-    strict: psIncludedRules('strict').map((rule) => toolRuleId('psscriptanalyzer', rule.replace(/^PS/, ''))),
+    strict: psIncludedRules('strict').map((rule) => toolRuleId('psscriptanalyzer', folderOf(rule))),
   };
 }
 
