@@ -46,6 +46,10 @@ Fail if any count in the suppressions file is higher than on this git ref.
 Rules the settings run now and the ref's settings didn't are let through, since
 an update freezes those.
 #>
+# -All, -Freeze and -Prune only pick the parameter set, which names the mode.
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'All', Justification = 'Picks the parameter set')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Freeze', Justification = 'Picks the parameter set')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Prune', Justification = 'Picks the parameter set')]
 [CmdletBinding(DefaultParameterSetName = 'Check')]
 param(
     [string[]] $Path = @('.'),
@@ -477,7 +481,11 @@ function Invoke-BaseCheck {
 }
 
 function Invoke-Main {
-    param([string] $Mode, [hashtable] $Option)
+    param(
+        [ValidateSet('Check', 'All', 'Freeze', 'Prune', 'Base')]
+        [string] $Mode,
+        [hashtable] $Option
+    )
     Assert-RepoRoot
     if ($Mode -eq 'Base') {
         return Invoke-BaseCheck -Ref $Option.Base -SettingsPath $Option.Settings -SuppressionsPath $Option.Suppressions
@@ -518,18 +526,8 @@ $option = @{
     Previous     = $Previous
     Base         = $Base
 }
-$mode = 'Check'
-if ($All) {
-    $mode = 'All'
-} elseif ($Freeze) {
-    $mode = 'Freeze'
-} elseif ($Prune) {
-    $mode = 'Prune'
-} elseif ($Base) {
-    $mode = 'Base'
-}
 try {
-    exit (Invoke-Main -Mode $mode -Option $option)
+    exit (Invoke-Main -Mode $PSCmdlet.ParameterSetName -Option $option)
 } catch {
     Write-Problem -Text $_.Exception.Message
     exit 2
