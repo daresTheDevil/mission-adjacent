@@ -6,7 +6,7 @@ Enforceability: static-lint (the settings, the pin and `verify:powershell`), rev
 
 ## Context
 
-[0010](0010-every-stack-copied-in-with-a-rigor.md) covers TypeScript, Postgres, Go and Python. Most ops and IT people write PowerShell, and none of it gets linted here. PSScriptAnalyzer is the linter for it. The reading behind this is in [research/powershell.md](../research/powershell.md), checked on 2026-12-10 with PSScriptAnalyzer 1.25.0 and pwsh 7.6.11.
+[0010](0010-every-stack-copied-in-with-a-rigor.md) covers TypeScript, Postgres, Go and Python. PowerShell isn't in it, so a repo's PowerShell gets no lint here. PSScriptAnalyzer is the linter for it. The reading behind this is in [research/powershell.md](../research/powershell.md), checked on 2026-12-10 with PSScriptAnalyzer 1.25.0 and pwsh 7.6.11.
 
 - There's no install command that pins bytes. `Install-PSResource -Version 1.25.0` pins a version and trusts whatever the Gallery serves. Its `-AuthenticodeCheck` is Windows only.
 - The Gallery nupkg is a zip that runs straight from the unzipped folder. It's 14.6 MB, and about 300 MB unpacked. Almost all of that is `compatibility_profiles/`, which only the four `UseCompatible*` rules read.
@@ -25,7 +25,7 @@ Enforceability: static-lint (the settings, the pin and `verify:powershell`), rev
 - Parse errors. PSScriptAnalyzer reports them under the parser's ID, like `MissingEndCurlyBrace`, which no settings file lists. The first install freezes them with everything else. After that they're never let in: `-Prune` and `-Base` treat them as old rules. A file that doesn't parse gets no other lint, so it shouldn't slip in quietly.
 - Rigor. Baseline is 33 rules: credentials and secrets, `Invoke-Expression`, unencrypted auth, broken hashes, empty catch blocks, the three globals rules, and 22 rules that catch code that runs and does the wrong thing. Strict adds 10: aliases, positional parameters, `Write-Host`, WMI cmdlets, unapproved verbs, parameter kinds, the two ShouldProcess rules, and the two dead code rules.
 - The dead code rules are strict. UseDeclaredVarsMoreThanAssignments and ReviewUnusedParameter can't see a read through PowerShell's dynamic scope or across Pester blocks (issues 946 and 1472, both open). On the noise run below they were 86% of dbatools' baseline findings and 75% of winutil's. A Pester 5 test file trips them by design, and baseline is meant to stay quiet on new code. They're proxies.
-- Settings list every rule by name in `IncludeRules`, so a PSScriptAnalyzer bump can't turn new ones on. The off-by-default ones get `Enable = $true` under `Rules`. Strict sets `ParametersKind = 'ParamBlock'`.
+- Settings list every rule by name in `IncludeRules`, so a PSScriptAnalyzer bump can't turn new ones on. The off-by-default ones get `Enable = $true` under `Rules`. Strict sets `ParametersKind = 'ParamBlock'`. It's the one style rule in strict, and it's there for a reason past style: inline parameters, `function f($a)`, can't carry `[CmdletBinding()]`, so a function declared that way can't get `-WhatIf` or common parameters later without a rewrite.
 - The wrapper runs under its own strict settings, since every target repo lints it. `verify:powershell` checks that, plus a bad and a good sample per rule.
 - Applicability. A core row with a TypeScript verdict needs a PowerShell one. Layer rows are exempt, since PowerShell has no layers. 22 rules map to P10-10 as a proxy, 20 of the wrong-result ones and the two dead code rules, the way Go maps govet and staticcheck there. ASVS 1.3.2, 11.4.1 and 12.3.1 are new rows with PowerShell verdicts only. 12 rules sit in `notFromAStandard`.
 
@@ -73,6 +73,7 @@ The per-rule table is in [research/powershell.md](../research/powershell.md).
 - PowerShell baseline is weaker than TypeScript and Go baseline. Nothing limits function length, complexity, parameter count or recursion until someone writes those rules.
 - CI fetches from powershellgallery.com on a cold cache, or from a mirror. 0010 says a target's CI fetches nothing from this repo, and it still doesn't. Go already fetches golangci-lint through the module proxy.
 - A PowerShell target needs pwsh 7.4.6 or later, locally and in CI. The installer refuses older.
+- The cache is trusted after the first download. On a runner that keeps it between jobs, a job that can write to it decides what the next job runs. Don't share it between jobs that trust each other differently, like fork PRs and release builds.
 - What the freeze misses, in adopting.md: counts are per file and rule, so fixing one problem and adding another of the same rule in the same file passes. A renamed file's counts don't follow it, and `-Prune` won't move them, so the key gets renamed by hand. `-Base` follows the rename. Code moved to another file brings its problems with it, and fails.
 - The installer doesn't remove its PowerShell files when a repo no longer has any PowerShell. Delete them by hand.
 - Every PSScriptAnalyzer bump changes the version and hash in the wrapper, rechecks the rule list against `IncludeRules`, reruns the samples and gets a noise run. A rerun of the installer prunes with the old settings as `-Previous`.
