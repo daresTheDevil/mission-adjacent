@@ -342,14 +342,15 @@ function Invoke-Check {
     $found = Measure-Problem -Problem $Problem
     $notes = [Collections.Generic.List[string]]::new()
     $reported = [Collections.Generic.List[object]]::new()
+    foreach ($item in $Problem) {
+        if ($found[$item.file][$item.rule] -gt (Get-Count -Counts $Frozen -File $item.file -Rule $item.rule)) {
+            $reported.Add($item)
+        }
+    }
     foreach ($file in $found.Keys) {
         foreach ($rule in $found[$file].Keys) {
             $limit = Get-Count -Counts $Frozen -File $file -Rule $rule
-            if ($found[$file][$rule] -le $limit) {
-                continue
-            }
-            $reported.AddRange(@($Problem | Where-Object { $_.file -eq $file -and $_.rule -eq $rule }))
-            if ($limit -gt 0) {
+            if ($found[$file][$rule] -gt $limit -and $limit -gt 0) {
                 $notes.Add("$file has $($found[$file][$rule]) $rule, frozen at $limit. All of them are listed, since there's no telling which is new.")
             }
         }
