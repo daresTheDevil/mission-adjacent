@@ -76,13 +76,22 @@ jobs:
       - name: Verify Go samples
         run: pnpm --filter harness verify:go
 
+      # The runner image's PSScriptAnalyzer isn't used. The wrapper downloads
+      # the pinned one from the PowerShell Gallery and checks its sha256. It
+      # needs pwsh 7.4.6 or later, which the image has. The version is printed
+      # first, so a runner that drops it fails here.
+      - name: Verify PowerShell samples
+        run: |
+          pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+          pnpm --filter harness verify:powershell
+
       # Floors from the first run. Raise them when the numbers go up.
       - name: Type coverage
         run: pnpm type-coverage
 
       # docs/applicability.md is generated, and every row is checked against the
-      # plugin, config, squawk or golangci-lint rule it names. Needs squawk from
-      # pnpm install and Go from above.
+      # plugin, config, squawk, golangci-lint or PSScriptAnalyzer rule it names.
+      # Needs squawk from pnpm install, and Go and pwsh from above.
       - name: Applicability table
         run: pnpm --filter harness check:applicability
 
@@ -95,7 +104,8 @@ jobs:
         run: pnpm --filter harness check:rule-docs
 
       # Shellchecks the scripts, then installs a release folder into scratch
-      # repos, failure paths included. Needs the network for pnpm install.
+      # repos, failure paths included. Needs the network for pnpm install and
+      # the PSScriptAnalyzer download.
       - name: Installer
         run: |
           shellcheck scripts/install.sh scripts/build-release.sh scripts/check-go-freeze.sh scripts/compose-golangci.sh
