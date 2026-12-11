@@ -5,7 +5,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,7 @@ interface Run {
 
 function sh(dir: string, command: string, args: string[], env: NodeJS.ProcessEnv = process.env): Run {
   const run = spawnSync(command, args, { cwd: dir, env, encoding: 'utf8' });
+  if (run.error) throw run.error;
   return { status: run.status ?? -1, out: `${run.stdout}${run.stderr}` };
 }
 
@@ -129,6 +130,22 @@ function stubs(scripts: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
     chmodSync(join(bin, name), 0o755);
   }
   return { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` };
+}
+
+/**
+ * PATH with pwsh gone and everything else kept. Dropping pwsh's folder isn't enough: on
+ * Ubuntu that's /usr/bin, and bash and git go with it.
+ */
+function withoutPwsh(): NodeJS.ProcessEnv {
+  const dirs = (process.env.PATH ?? '').split(':').map((dir) => {
+    if (!existsSync(join(dir, 'pwsh'))) return dir;
+    const copy = mkdtempSync(join(tmpdir(), 'ma-nopwsh-'));
+    for (const name of readdirSync(dir)) {
+      if (name !== 'pwsh') symlinkSync(join(dir, name), join(copy, name));
+    }
+    return copy;
+  });
+  return { ...process.env, PATH: dirs.join(':') };
 }
 
 const PNPM = execFileSync('sh', ['-c', 'command -v pnpm'], { encoding: 'utf8' }).trim();
@@ -821,7 +838,7 @@ describe('a failure changes nothing', () => {
   });
 
   it('when the repo has PowerShell and there is no pwsh', () => {
-    const env = { ...process.env, PATH: (process.env.PATH ?? '').split(':').filter((dir) => !existsSync(join(dir, 'pwsh'))).join(':') };
+    const env = withoutPwsh();
     fails(scratch({ files: { 'scripts/deploy.ps1': PS_CLEAN } }), ['--rigor', 'baseline', ...fromRelease()], /found PowerShell files but no pwsh on PATH/, env);
   });
 
