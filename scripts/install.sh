@@ -10,7 +10,8 @@
 # of downloading the release with gh.
 #
 # It never edits your ESLint config. docs/adopting.md says how to wire it in.
-# In a Go module it owns .golangci.yml, since golangci-lint has no include.
+# In a Go module it owns .golangci.yml, since golangci-lint has no include. In a
+# repo with PowerShell it owns PSScriptAnalyzerSettings.psd1.
 set -euo pipefail
 
 REPO=daresTheDevil/mission-adjacent
@@ -38,6 +39,11 @@ GO_LINT_DIR=$DIR/_lint
 # vendor/ folder. readonly fails on a sum file that doesn't match. A go.work
 # here or above turns on workspace mode, which refuses -modfile.
 GOLANGCI_RUN="env GOWORK=off go run -mod=readonly -modfile=$GOLANGCI_MOD ./$GO_LINT_DIR"
+# At the root, where PSScriptAnalyzer and its editor extension look for it.
+PS_SETTINGS=PSScriptAnalyzerSettings.psd1
+PS_FROZEN='powershell-suppressions.json'
+PS_WRAPPER=$DIR/psscriptanalyzer.ps1
+PS_RUN="pwsh -NoProfile -File $PS_WRAPPER"
 
 die() {
   echo "install.sh: $*" >&2
@@ -80,6 +86,35 @@ check_golangci_config_is_ours() {
   if [ -f "$GOLANGCI_FILE" ] && ! head -n 1 "$GOLANGCI_FILE" | grep -q '^# mission-adjacent '; then
     die "$GOLANGCI_FILE is already there and isn't from this installer. Move what you need out of it, delete it and rerun"
   fi
+}
+
+# PSScriptAnalyzer 1.25.0 refuses to load on anything older.
+check_pwsh_version() {
+  local version=$1 major minor patch
+  IFS=. read -r major minor patch <<<"$version"
+  patch=${patch%%[!0-9]*}
+  case $major$minor$patch in
+    '' | *[!0-9]*) die "can't read the PowerShell version from '$version'" ;;
+  esac
+  if [ "$major" -lt 7 ] || { [ "$major" -eq 7 ] && { [ "$minor" -lt 4 ] || { [ "$minor" -eq 4 ] && [ "$patch" -lt 6 ]; }; }; }; then
+    die "PowerShell $version is too old. It needs 7.4.6 or later"
+  fi
+}
+
+# PSScriptAnalyzer reads one settings file. A rerun replaces the installer's.
+check_ps_settings_are_ours() {
+  if [ -f "$PS_SETTINGS" ] && ! head -n 1 "$PS_SETTINGS" | grep -q '^# mission-adjacent '; then
+    die "$PS_SETTINGS is already there and isn't from this installer. Move what you need out of it, delete it and rerun"
+  fi
+}
+
+# Tracked PowerShell outside what the installer writes. The tree is clean, so
+# tracked is all of it.
+has_powershell() {
+  local found
+  found=$(git ls-files -- ':(icase)*.ps1' ':(icase)*.psm1' ':(icase)*.psd1' \
+    ":(exclude)$DIR/" ":(exclude)$PS_SETTINGS") || die "git ls-files couldn't list the PowerShell files"
+  [ -n "$found" ]
 }
 
 requires_rules_dsl() {
@@ -268,6 +303,15 @@ if [ -f go.mod ]; then
   go_from=$(go_freeze_commit)
 fi
 
+powershell=false
+if has_powershell; then
+  powershell=true
+  command -v pwsh >/dev/null || die "found PowerShell files but no pwsh on PATH"
+  # shellcheck disable=SC2016 # PowerShell expands it, not bash.
+  check_pwsh_version "$(pwsh -NoProfile -NonInteractive -Command '$PSVersionTable.PSVersion.ToString()')"
+  check_ps_settings_are_ours
+fi
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -298,6 +342,11 @@ if $golang; then
   done
   [ "$(grep -c '^issues:$' "$release/$rigor.golangci.yml")" -eq 1 ] ||
     die "release $tag's $rigor.golangci.yml has no single issues: block to put the freeze in"
+fi
+if $powershell; then
+  for file in "$rigor.$PS_SETTINGS" psscriptanalyzer.ps1; do
+    [ -f "$release/$file" ] || die "release $tag has no $file"
+  done
 fi
 available=$(manifest layers)
 for layer in $layers; do
@@ -347,6 +396,11 @@ if $typescript; then
     check_not_ignored "$path"
   done
 fi
+if $powershell; then
+  for path in "$PS_SETTINGS" "$PS_FROZEN" "$PS_WRAPPER"; do
+    check_not_ignored "$path"
+  done
+fi
 
 # A write through a symlink lands outside the repo, where a rollback can't
 # reach. The files ESLint fixes are handled in skip_files_for_eslint.
@@ -366,6 +420,11 @@ fi
 if $typescript; then
   for path in "$DIR/$plugin" "$DIR/$config" "$ESLINT_FILE" package.json pnpm-workspace.yaml pnpm-lock.yaml \
     eslint-suppressions.json; do
+    check_not_symlink "$path"
+  done
+fi
+if $powershell; then
+  for path in "$PS_SETTINGS" "$PS_FROZEN" "$PS_WRAPPER"; do
     check_not_symlink "$path"
   done
 fi
@@ -585,6 +644,30 @@ if $golang; then
   }
 fi
 
+# The first install freezes everything. A rerun only prunes, except for rules
+# the new settings add, which it freezes. It refuses if a rule the old
+# settings ran has more problems than its count, which CI should have caught.
+if $powershell; then
+  previous=''
+  if [ -f "$PS_FROZEN" ] && [ -f "$PS_SETTINGS" ]; then
+    previous=$work/previous.$PS_SETTINGS
+    cp "$PS_SETTINGS" "$previous"
+  fi
+  {
+    printf '# %s\n' "$stamp"
+    cat "$release/$rigor.$PS_SETTINGS"
+  } >"$PS_SETTINGS"
+  cp "$release/psscriptanalyzer.ps1" "$PS_WRAPPER"
+  echo "Freezing existing PowerShell problems in $PS_FROZEN."
+  if [ ! -f "$PS_FROZEN" ]; then
+    $PS_RUN -Freeze || die "the PowerShell freeze failed. The output is above"
+  elif [ -n "$previous" ]; then
+    $PS_RUN -Prune -Previous "$previous" || die "the PowerShell prune failed. The output is above"
+  else
+    $PS_RUN -Prune || die "the PowerShell prune failed. The output is above"
+  fi
+fi
+
 if $typescript; then
   rm -f "$DIR"/eslint-plugin-mission-adjacent-*.tgz "$DIR"/eslint-config-mission-adjacent-*.tgz
   cp "$release/$plugin" "$release/$config" "$DIR/"
@@ -634,6 +717,10 @@ if $golang; then
   echo "Lint Go with: $GOLANGCI_RUN run ./..."
   echo "Existing Go problems are frozen at $go_from. CI needs full history to see that commit."
   echo "Check the pin in CI with: $DIR/$GO_FREEZE_CHECK --base origin/main"
+fi
+if $powershell; then
+  echo "Lint PowerShell with: $PS_RUN"
+  echo "Check the PowerShell freeze in CI with: $PS_RUN -Base origin/main"
 fi
 if ! $typescript; then
   echo "No package.json, so squawk isn't installed. Install squawk $(manifest squawk-cli) yourself."

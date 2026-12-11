@@ -22,3 +22,4 @@ holds the decision: `type-system`, `static-lint`, `property-test`,
 | [0011](0011-industry-rules-go-in-opt-in-layers.md) | Industry rules go in opt-in layers, separate from rigor | static-lint, review (what earns a layer) |
 | [0012](0012-go-lint-delivery-and-freezing.md) | Go: golangci-lint pinned in its own modfile, frozen by commit, no autofix | static-lint, review (the choices) |
 | [0013](0013-security-sources-in-the-core-configs.md) | Security sources sit beside the safety ones, in the core configs | static-lint, review (the ASVS mapping) |
+| [0014](0014-powershell-delivery-and-freezing.md) | PowerShell: PSScriptAnalyzer fetched by hash, frozen by counts | static-lint, review (the choices) |

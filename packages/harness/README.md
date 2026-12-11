@@ -70,6 +70,24 @@ gets `configs/go/lint/` as `mission-adjacent/_lint/`, golangci-lint's `main` plu
 the analyzers, built by `go run -mod=readonly -modfile=...` the first time,
 which needs Go 1.26 or later and the module proxy.
 
+## `verify:powershell`
+
+```sh
+pnpm --filter harness verify:powershell
+```
+
+Runs `scripts/psscriptanalyzer.ps1 -All -Json` on `samples/powershell/<rule>/`
+with `configs/powershell/baseline.psd1` and again with `strict.psd1`. Each folder
+holds a `bad` and a `good` file, `.ps1`, or `.psm1` for the two rules that only
+fire in a module. A bad sample has to fire its rule under strict, and under
+baseline exactly when it isn't in the script's strict-only list. A good sample
+has to leave both silent. Folders are named without the `PS` prefix.
+
+It fails when strict runs a rule with no folder, or a folder names a rule strict
+doesn't run. Last, it lints the wrapper itself under strict, since every
+PowerShell repo lints its copy. Needs pwsh 7.4.6 or later, and the PowerShell
+Gallery the first time.
+
 ## `test:install`
 
 ```sh
@@ -81,10 +99,13 @@ Builds a release folder with `scripts/build-release.sh --unreleased` and runs
 the gaming layer at both, a rerun that keeps a hand-set rigor or a stamped
 layer, an existing repo whose violations get frozen, Go modules (vendored,
 tidied, frozen, with the gaming layer, moved out of an old `vendor/` install),
-and every failure path, each checked to leave the repo as it was. It also runs
+PowerShell repos, and every failure path, each checked to leave the repo as it was. It also runs
 `build-release.sh` without the flag in a clone, tagged and not. Repos with a
 `package.json` get `pnpm install`, so it needs the network, and the Go cases
-need Go 1.26 or later. `pnpm test` leaves it out.
+need Go 1.26 or later. The PowerShell cases need pwsh 7.4.6 or later.
+`install-tests/psscriptanalyzer.e2e.ts` runs the wrapper on its own: the freeze,
+`-Prune`, `-Base`, and a download whose hash is wrong. `pnpm test` leaves both
+out.
 
 It doesn't cover the real `gh release download`. A stub `gh` only fails.
 
@@ -116,6 +137,11 @@ TypeScript verdict needs a Go verdict too, gaming rows included. A gaming row ca
 claim a Go rule `"in": "gaming"` when its sample fires with the layer and not
 without it. Needs Go 1.26 or later on PATH.
 
+PowerShell rows name `psscriptanalyzer` rules by their sample folder, and work
+the same way: a rule is on at a rigor when its bad sample fires under that
+settings file. Every core row with a TypeScript verdict needs a PowerShell
+verdict. Gaming rows don't, since PowerShell has no layers. Needs pwsh.
+
 ## `check:examples` and `examples`
 
 ```sh
@@ -123,11 +149,11 @@ pnpm --filter harness examples        # regenerate docs/examples/
 pnpm --filter harness check:examples  # fail if a page is stale
 ```
 
-`docs/examples/go.md` and `postgres.md` show each sample's bad code, what the
-tool said about it, and the good code if there is one. The message comes from
-running golangci-lint or squawk, and the rigor is the lowest one it fired at.
+`docs/examples/go.md`, `postgres.md` and `powershell.md` show each sample's bad
+code, what the tool said about it, and the good code if there is one. The
+message comes from running golangci-lint, squawk or PSScriptAnalyzer, and the rigor is the lowest one it fired at.
 Each page cites the applicability rows for the rule, or its reason for having
-none. Needs Go and squawk, same as `verify:go` and `verify:postgres`.
+none. Needs Go, squawk and pwsh, same as the `verify:` scripts.
 
 ## `check:rule-docs`
 

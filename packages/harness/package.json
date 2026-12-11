@@ -12,6 +12,7 @@
     "verify:exhibits": "tsx src/verify-exhibits.ts",
     "verify:postgres": "tsx src/verify-postgres.ts",
     "verify:go": "tsx src/verify-go.ts",
+    "verify:powershell": "tsx src/verify-powershell.ts",
     "check:suppressions": "tsx src/check-suppressions.ts",
     "applicability": "tsx src/gen-applicability.ts",
     "check:applicability": "tsx src/gen-applicability.ts --check",
