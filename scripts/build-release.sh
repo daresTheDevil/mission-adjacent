@@ -70,11 +70,14 @@ for layer in $layers; do
 done
 
 cp "$root/scripts/install.sh" "$root/scripts/install-edit.mjs" "$root/scripts/check-go-freeze.sh" \
-  "$root/scripts/compose-golangci.sh" "$out/"
+  "$root/scripts/compose-golangci.sh" "$root/scripts/psscriptanalyzer.ps1" "$out/"
 cp "$root/configs/postgres/baseline.squawk.toml" "$root/configs/postgres/strict.squawk.toml" "$out/"
 cp "$root/configs/go/baseline.golangci.yml" "$root/configs/go/strict.golangci.yml" \
   "$root/configs/go/golangci-lint.mod" "$root/configs/go/golangci-lint.sum" "$root/configs/go/rules.go" \
   "$root/configs/go/rules-gaming.go" "$out/"
+for rigor in baseline strict; do
+  cp "$root/configs/powershell/$rigor.psd1" "$out/$rigor.PSScriptAnalyzerSettings.psd1"
+done
 # golangci-lint's main and the analyzers. Flat here, so lint-main.go becomes
 # mission-adjacent/_lint/main.go.
 for source in "$root"/configs/go/lint/*.go; do

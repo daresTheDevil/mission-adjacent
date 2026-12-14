@@ -2,6 +2,7 @@
 
 Date: 2026-11-09
 Updated: 2026-12-07. `sqlc vet` and Python aren't built yet.
+Updated: 2026-12-10. PowerShell added, see [0014](0014-powershell-delivery-and-freezing.md).
 Status: accepted
 Enforceability: review (the scope), static-lint (the configs, once each exists)
 

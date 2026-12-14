@@ -26,23 +26,25 @@ const CORE_EXPORTS: readonly CoreExport[] = ['spine', 'default', 'loud'];
 const LAYERS: readonly Layer[] = ['gaming'];
 const LAYER_NAMES: Record<Layer, string> = { gaming: 'Gaming' };
 
-export type Stack = 'typescript' | 'postgres' | 'go' | 'python';
+export type Stack = 'typescript' | 'postgres' | 'go' | 'powershell' | 'python';
 export type OtherStack = Exclude<Stack, 'typescript'>;
-export type Tool = 'squawk' | 'sqlc-vet' | 'golangci-lint' | 'ruff' | 'pyright';
+export type Tool = 'squawk' | 'sqlc-vet' | 'golangci-lint' | 'psscriptanalyzer' | 'ruff' | 'pyright';
 export type Rigor = 'baseline' | 'strict';
 
-const STACKS: readonly Stack[] = ['typescript', 'postgres', 'go', 'python'];
+const STACKS: readonly Stack[] = ['typescript', 'postgres', 'go', 'powershell', 'python'];
 
 const STACK_NAMES: Record<Stack, string> = {
   typescript: 'TypeScript',
   postgres: 'Postgres',
   go: 'Go',
+  powershell: 'PowerShell',
   python: 'Python',
 };
 
 const TOOLS: Record<OtherStack, readonly Tool[]> = {
   postgres: ['squawk', 'sqlc-vet'],
   go: ['golangci-lint'],
+  powershell: ['psscriptanalyzer'],
   python: ['ruff', 'pyright'],
 };
 
@@ -84,6 +86,7 @@ export interface Row {
   readonly typescript?: LanguageVerdict;
   readonly postgres?: LanguageVerdict;
   readonly go?: LanguageVerdict;
+  readonly powershell?: LanguageVerdict;
   readonly python?: LanguageVerdict;
 }
 
@@ -260,6 +263,10 @@ export function problems(
     }
     if (resolvers.go !== undefined && row.typescript !== undefined && row.go === undefined) {
       found.push(`${row.id}: has a TypeScript verdict and no Go verdict`);
+    }
+    // PowerShell has no layers, so a layer's rows can't apply to it.
+    if (resolvers.powershell !== undefined && row.typescript !== undefined && row.layer === undefined && row.powershell === undefined) {
+      found.push(`${row.id}: has a TypeScript verdict and no PowerShell verdict`);
     }
     for (const [stack, verdict] of stacks) {
       found.push(

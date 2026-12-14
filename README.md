@@ -7,14 +7,14 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
-Lint configs that push TypeScript, JavaScript, Vue, Go and Postgres migrations
-as close to safety-critical coding standards as the tooling allows. The rules
-come from NASA/JPL's Power of 10, JSF AV C++, AUTOSAR, the PostgreSQL manual and,
-for Go's security rules, OWASP ASVS. Each one names its source or says it has
+Lint configs that push TypeScript, JavaScript, Vue, Go, PowerShell and Postgres
+migrations as close to safety-critical coding standards as the tooling allows.
+The rules come from NASA/JPL's Power of 10, JSF AV C++, AUTOSAR, the PostgreSQL
+manual and, for Go's and PowerShell's security rules, OWASP ASVS. Each one names its source or says it has
 none.
 
-One script installs it into a repo. What's already wrong in your TypeScript and
-Go gets frozen, so only new problems fail:
+One script installs it into a repo. What's already wrong in your TypeScript, Go
+and PowerShell gets frozen, so only new problems fail:
 
 ```sh
 tag=$(gh release view --repo daresTheDevil/mission-adjacent --json tagName -q .tagName)
@@ -49,7 +49,7 @@ tool here can decide:
 | Rung | Who decides | Same answer every run? |
 |---|---|---|
 | Type system | `tsc` | yes, and it's a proof |
-| Lint | ESLint, golangci-lint for Go, squawk for SQL | yes |
+| Lint | ESLint, golangci-lint for Go, PSScriptAnalyzer for PowerShell, squawk for SQL | yes |
 | Property tests | fast-check and Vitest | yes, if you pin the seed |
 | Static analysis | dependency-cruiser | yes |
 | Review | a person | no |
@@ -69,6 +69,12 @@ a mail server, a template, a decoder or a redirect, and G101 for credentials in
 the source at strict. All of them are proxies
 ([ADR 0013](docs/adr/0013-security-sources-in-the-core-configs.md)).
 
+For PowerShell, PSScriptAnalyzer has the rules. This repo picks 43 of its 75 by
+name, so an upgrade can't turn new ones on, and pins it by sha256. It has nothing
+for function length, complexity or recursion, so PowerShell baseline is weaker
+than Go's and TypeScript's
+([ADR 0014](docs/adr/0014-powershell-delivery-and-freezing.md)).
+
 For Postgres, squawk already has the rules. What this repo adds is the choice of
 which ones run, and a row tying each one to the PostgreSQL manual or saying it's
 squawk's own call.
@@ -86,6 +92,7 @@ Every stack ships two configs, and each repo picks one
 | TypeScript | `default`: the plugin, `strict-type-checked` and a short list of core rules | `default` plus `loud` |
 | Postgres | squawk's defaults, 51 rules | adds `ban-add-enum-value` and `ban-alter-row-level-security` |
 | Go | golangci-lint v2.15.0, 18 linters and a goto ban, limits matching TypeScript's, gosec G201, G202 and G701 to G710 | adds `mnd`, `forcetypeassert`, `errorlint`, govet `shadow`, gosec G103 and G101 and a recursion ban |
+| PowerShell | PSScriptAnalyzer 1.25.0, 33 rules: credentials, `Invoke-Expression`, broken hashes, empty catch blocks, globals, and wrong results | adds aliases, positional parameters, `Write-Host`, WMI, unapproved verbs, ShouldProcess, and unused variables and parameters |
 | Python | not built | not built |
 
 Baseline is meant to stay quiet on new code. Strict is for code other people
@@ -97,17 +104,20 @@ depend on. Either way, what's already there gets frozen, not fixed.
 config, a generated `mission-adjacent.eslint.mjs`, `.squawk.toml`, and a stamp
 with the tag and rigor. In a Go module it also writes `.golangci.yml` and a
 ruleguard rules file, pins golangci-lint, and adds the rules' one dependency to
-`go.mod`. Nothing comes from npm. The command at the top downloads it outside the
+`go.mod`. In a repo with PowerShell it writes `PSScriptAnalyzerSettings.psd1`,
+`powershell-suppressions.json` and a wrapper that fetches PSScriptAnalyzer and
+checks its hash. Nothing comes from npm. The command at the top downloads it outside the
 repo, since it refuses to run on a dirty tree.
 
 It needs a clean git tree, `gh` logged in, pnpm 10.5 or later if there's a
-`package.json`, and Go 1.26 or later if there's a `go.mod`. npm, yarn and bun
+`package.json`, Go 1.26 or later if there's a `go.mod`, and pwsh 7.4.6 or later
+if there's PowerShell. npm, yarn and bun
 repos are refused. A repo without a `package.json` gets no ESLint config. Rerun with a new tag to update. If
 anything fails, it puts the repo back.
 
 [`docs/adopting.md`](docs/adopting.md) has the rest: what each written file is,
-wiring it into a plain or Nuxt ESLint config, changing rigor, Postgres, Go, and
-freezing existing code.
+wiring it into a plain or Nuxt ESLint config, changing rigor, Postgres, Go,
+PowerShell, and freezing existing code.
 
 The TypeScript config needs `eslint` 9 or 10, `typescript` >=5.4.0 <6.1.0, Node
 22 or later.
@@ -394,8 +404,11 @@ The rest of the repo:
   golangci-lint for `go run -modfile`, the ruleguard rules, `rules.go` and
   `rules-gaming.go`, and `lint/`, golangci-lint's `main` plus my own analyzers.
   `scripts/compose-golangci.sh` adds a layer to a config.
+- `configs/powershell/`: the two PSScriptAnalyzer settings files.
+  `scripts/psscriptanalyzer.ps1` is the wrapper that goes into PowerShell repos.
 - `samples/<stack>/<rule>/`: a `bad` file each rule has to catch, and sometimes a
-  `good` one it has to leave alone. `typescript/`, `postgres/` and `go/` so far,
+  `good` one it has to leave alone. `typescript/`, `postgres/`, `go/` and
+  `powershell/` so far,
   plus `typescript-gaming/` and `go-gaming/` for the layer. Go samples are named
   `<linter>`, `<linter>-<rule>` or `ruleguard-<rule>`.
 - `scripts/install.sh` and `scripts/install-edit.mjs`: the installer.
@@ -414,8 +427,9 @@ The harness checks. CI runs all but the last. Details in
 | `verify:exhibits` | each TypeScript sample fires its rule, or stays quiet if it's good |
 | `verify:postgres` | each Postgres sample fires under the rigor it claims |
 | `verify:go` | each Go sample fires under the rigor it claims, and every linter strict turns on has one. Needs Go 1.26 or later |
+| `verify:powershell` | each PowerShell sample fires under the rigor it claims, every rule strict runs has one, and the wrapper passes strict. Needs pwsh 7.4.6 or later |
 | `check:applicability` | the table matches the JSON, every rule it names is on, every rule strict runs is covered |
-| `check:examples` | `docs/examples/` matches what golangci-lint and squawk say about the samples now |
+| `check:examples` | `docs/examples/` matches what golangci-lint, PSScriptAnalyzer and squawk say about the samples now |
 | `check:rule-docs` | each rule page's Fails snippets fire the rule and its Passes snippets don't |
 | `test:install` | the installer, end to end, in scratch repos. Needs the network, so `pnpm test` skips it |
 | `check:suppressions` | no file's suppression count went up. For target repos to copy |

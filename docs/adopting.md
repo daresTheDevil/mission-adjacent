@@ -13,11 +13,11 @@ gh release download "$tag" --repo daresTheDevil/mission-adjacent --pattern insta
 bash "$dir/install.sh" "$tag" --rigor baseline
 ```
 
-`--rigor` is `baseline` or `strict`, and the first install needs it. Strict adds `loud` for TypeScript, two opt-in squawk bans for Postgres, and stricter linters plus a recursion ban for Go. There's no default. Pick one.
+`--rigor` is `baseline` or `strict`, and the first install needs it. Strict adds `loud` for TypeScript, two opt-in squawk bans for Postgres, stricter linters plus a recursion ban for Go, and ten more rules for PowerShell. There's no default. Pick one.
 
 `--layer gaming` adds the gaming layer on top, at either rigor. Repeat `--layer` for more than one. The release lists the layers it has, and an unknown name is refused.
 
-It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs node and pnpm 10.5 or later. Earlier versions ignore overrides in `pnpm-workspace.yaml`. If there's a `go.mod` it needs Go 1.26 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
+It needs `git`, and `gh` logged in to download the release. If there's a `package.json` it also needs node and pnpm 10.5 or later. Earlier versions ignore overrides in `pnpm-workspace.yaml`. If there's a `go.mod` it needs Go 1.26 or later. If git tracks any `.ps1`, `.psm1` or `.psd1` file it needs pwsh 7.4.6 or later. npm, yarn and bun repos are refused, because the version pins below only work as pnpm overrides.
 
 What it writes:
 
@@ -38,8 +38,11 @@ What it writes:
 | `mission-adjacent/_lint/` | golangci-lint's `main` plus mission-adjacent's own analyzers. What the lint command builds. Go repos only. |
 | `mission-adjacent/rules-gaming.go` | The gaming layer's ruleguard rules. Go repos with `--layer gaming` only. |
 | `go.mod`, `go.sum` | A requirement on `github.com/quasilyte/go-ruleguard/dsl`, which `rules.go` imports. A repo that vendors also gets `go mod vendor`. |
+| `PSScriptAnalyzerSettings.psd1` | The PowerShell settings for your rigor. PowerShell repos only. |
+| `mission-adjacent/psscriptanalyzer.ps1` | Fetches the pinned PSScriptAnalyzer, checks its hash, and lints. PowerShell repos only. |
+| `powershell-suppressions.json` | What the PowerShell freeze counted. PowerShell repos only. |
 
-Every copied config and rules file starts with the stamp. `golangci-lint.mod`, `golangci-lint.sum` and `check-go-freeze.sh` are copied as they are. Don't edit any of them. A rerun replaces them.
+Every copied config and rules file starts with the stamp. `golangci-lint.mod`, `golangci-lint.sum`, `check-go-freeze.sh` and `psscriptanalyzer.ps1` are copied as they are. Don't edit any of them. A rerun replaces them.
 
 Without a `package.json` it skips ESLint and squawk's package, so you install squawk yourself. A `go.mod` still gets the Go files.
 
@@ -179,6 +182,53 @@ What it misses:
 - Moving code unfreezes it. Move a function to another file and its old problems come back. A plain rename keeps them frozen, since git sees it.
 - Rewriting history on main can drop the pinned commit. Then everything is reported, which fails closed, and the fix above moves the pin.
 - Nothing counts what's frozen. There's no file whose numbers go down. To see how much is left, copy `.golangci.yml` without the `new-from-rev` line and pass the copy with `--config`.
+- None of it holds if someone can merge with CI red.
+
+## PowerShell
+
+If git tracks any `.ps1`, `.psm1` or `.psd1` outside `mission-adjacent/`, the installer writes the three PowerShell files above and freezes what's there. Lint from the repo root:
+
+```sh
+pwsh -NoProfile -File mission-adjacent/psscriptanalyzer.ps1
+```
+
+It lints every PowerShell file git tracks or would track, so ignored files are skipped. Exit 0 is clean, 1 is problems, 2 means it broke. `-All` reports everything, frozen or not, and `-Json` prints JSON.
+
+The first run downloads PSScriptAnalyzer 1.25.0 from the PowerShell Gallery, 14.6 MB, and refuses it unless the sha256 matches the one in the wrapper. It keeps 7.5 MB of it in a cache folder: `MISSION_ADJACENT_CACHE` if set, else `%LOCALAPPDATA%\mission-adjacent` on Windows, else `mission-adjacent` under `XDG_CACHE_HOME` or `~/.cache`. If CI can't reach the Gallery, put the same `.nupkg` on a mirror and set `PSSCRIPTANALYZER_URL`. The hash is checked when the package is downloaded, not on every run. On a self-hosted runner that keeps the cache, don't let a job from a fork PR write to the same cache as a job with secrets. [ADR 0014](adr/0014-powershell-delivery-and-freezing.md) has the reasons.
+
+The installer owns `PSScriptAnalyzerSettings.psd1` and refuses to install over one it didn't write. PSScriptAnalyzer finds it at the root, and the VS Code extension's `powershell.scriptAnalysis.settingsPath` defaults to that name. The extension runs its own copy of PSScriptAnalyzer, though, and its own description of that setting says it "may not work as expected currently". Trust CI. The editor doesn't know about the freeze either, so it shows frozen problems too.
+
+### The PowerShell freeze
+
+PSScriptAnalyzer has no suppressions file, so the wrapper keeps one. `powershell-suppressions.json` has the same shape as `eslint-suppressions.json` and works the same way: a count per file and rule. Go over a count and every problem of that rule in that file is listed. Fix some and the run fails until you lower the count:
+
+```sh
+pwsh -NoProfile -File mission-adjacent/psscriptanalyzer.ps1 -Prune
+```
+
+`-Prune` only lowers counts. It refuses if anything grew. Commit what it writes.
+
+In CI, check the counts didn't grow since the base branch:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- run: pwsh -NoProfile -File mission-adjacent/psscriptanalyzer.ps1
+- run: pwsh -NoProfile -File mission-adjacent/psscriptanalyzer.ps1 -Base origin/${{ github.base_ref }}
+```
+
+Pull requests only, same as the others. `-Base` only needs the base branch's commit, not full history. If the base branch has no suppressions file, it passes and says to review the new one by hand. It lets through counts for rules your settings run now and the base's didn't, since an update freezes those.
+
+A file that doesn't parse gets frozen at install, like any other problem. After that a new one is never let in, because a file that doesn't parse gets no other lint.
+
+What it misses:
+
+- It counts, it doesn't remember. Fix one problem and add another of the same rule in the same file, and the count hasn't moved.
+- Counts don't follow a renamed file, and `-Prune` won't move them. Rename the key in `powershell-suppressions.json` by hand. `-Base` follows the rename.
+- Moved code brings its problems with it, and the new file fails.
+- PSScriptAnalyzer has no rule for function length, complexity, parameter count or recursion. TypeScript and Go have them. PowerShell doesn't, yet.
+- The installer doesn't remove the PowerShell files when the last `.ps1` goes. Delete them by hand.
 - None of it holds if someone can merge with CI red.
 
 ## Freezing by hand

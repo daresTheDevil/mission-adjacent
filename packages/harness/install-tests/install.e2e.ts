@@ -5,7 +5,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,7 @@ interface Run {
 
 function sh(dir: string, command: string, args: string[], env: NodeJS.ProcessEnv = process.env): Run {
   const run = spawnSync(command, args, { cwd: dir, env, encoding: 'utf8' });
+  if (run.error) throw run.error;
   return { status: run.status ?? -1, out: `${run.stdout}${run.stderr}` };
 }
 
@@ -129,6 +130,22 @@ function stubs(scripts: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
     chmodSync(join(bin, name), 0o755);
   }
   return { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` };
+}
+
+/**
+ * PATH with pwsh gone and everything else kept. Dropping pwsh's folder isn't enough: on
+ * Ubuntu that's /usr/bin, and bash and git go with it.
+ */
+function withoutPwsh(): NodeJS.ProcessEnv {
+  const dirs = (process.env.PATH ?? '').split(':').map((dir) => {
+    if (!existsSync(join(dir, 'pwsh'))) return dir;
+    const copy = mkdtempSync(join(tmpdir(), 'ma-nopwsh-'));
+    for (const name of readdirSync(dir)) {
+      if (name !== 'pwsh') symlinkSync(join(dir, name), join(copy, name));
+    }
+    return copy;
+  });
+  return { ...process.env, PATH: dirs.join(':') };
 }
 
 const PNPM = execFileSync('sh', ['-c', 'command -v pnpm'], { encoding: 'utf8' }).trim();
@@ -662,6 +679,96 @@ describe('an existing repo with violations', () => {
   });
 });
 
+// A folder of ops scripts, the usual shape of a PowerShell repo.
+const PS_CLEAN = 'function Get-Answer {\n    Write-Output -InputObject 42\n}\n';
+const PS_INVOKE = 'function Invoke-Text {\n    param([string] $Text)\n    Invoke-Expression -Command $Text\n}\n';
+const PS_WRITE_HOST = 'function Get-Greeting {\n    Write-Host -Object \'hi\'\n}\n';
+const PS_SETTINGS = 'PSScriptAnalyzerSettings.psd1';
+const PS_FROZEN = 'powershell-suppressions.json';
+const PS_WRAPPER = 'mission-adjacent/psscriptanalyzer.ps1';
+// Shared with psscriptanalyzer.e2e.ts, so the Gallery download happens once.
+const PS_ENV = { ...process.env, MISSION_ADJACENT_CACHE: join(tmpdir(), 'ma-psscriptanalyzer-cache') };
+
+function psLint(dir: string, ...args: string[]): Run {
+  return sh(dir, 'pwsh', ['-NoProfile', '-NonInteractive', '-File', PS_WRAPPER, ...args], PS_ENV);
+}
+
+describe('a PowerShell repo', () => {
+  it('installs baseline, freezes what is there, and the lint passes', () => {
+    const dir = scratch({ files: { 'scripts/deploy.ps1': PS_INVOKE, 'scripts/tools.psm1': PS_CLEAN } });
+    const run = install(dir, ['--rigor', 'baseline', ...fromRelease()], PS_ENV);
+    expect(run.status, run.out).toBe(0);
+
+    expect(firstLine(dir, PS_SETTINGS)).toBe(`# mission-adjacent ${TAG} baseline`);
+    expect(read(dir, PS_SETTINGS)).toBe(`# mission-adjacent ${TAG} baseline\n${read(release, 'baseline.PSScriptAnalyzerSettings.psd1')}`);
+    expect(read(dir, PS_WRAPPER)).toBe(read(release, 'psscriptanalyzer.ps1'));
+    expect(JSON.parse(read(dir, PS_FROZEN))).toEqual({ 'scripts/deploy.ps1': { PSAvoidUsingInvokeExpression: { count: 1 } } });
+    expect(run.out).toContain(`pwsh -NoProfile -File ${PS_WRAPPER}`);
+    expect(psLint(dir)).toEqual({ status: 0, out: '' });
+  });
+
+  it('fails the lint on a new problem after the install', () => {
+    const dir = scratch({ files: { 'scripts/deploy.ps1': PS_CLEAN } });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()], PS_ENV).status).toBe(0);
+    commitAll(dir, 'install');
+    writeFileSync(join(dir, 'scripts/new.ps1'), PS_INVOKE);
+    const lint = psLint(dir);
+    expect(lint.status).toBe(1);
+    expect(lint.out).toContain('scripts/new.ps1:3:5: PSAvoidUsingInvokeExpression');
+  });
+
+  it('changes nothing on a rerun with the same tag and rigor', () => {
+    const dir = scratch({ files: { 'scripts/deploy.ps1': PS_INVOKE } });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()], PS_ENV).status).toBe(0);
+    commitAll(dir, 'install');
+    const run = install(dir, fromRelease(), PS_ENV);
+    expect(run.status, run.out).toBe(0);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('prunes a fixed problem on a rerun', () => {
+    const dir = scratch({ files: { 'scripts/deploy.ps1': PS_INVOKE } });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()], PS_ENV).status).toBe(0);
+    writeFileSync(join(dir, 'scripts/deploy.ps1'), PS_CLEAN);
+    commitAll(dir, 'install, then a fix');
+    expect(install(dir, fromRelease(), PS_ENV).status).toBe(0);
+    expect(read(dir, PS_FROZEN)).toBe('{}\n');
+  });
+
+  it('freezes what strict adds when a rerun moves to strict, and nothing else', () => {
+    const dir = scratch({ files: { 'scripts/deploy.ps1': PS_INVOKE + PS_WRITE_HOST } });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()], PS_ENV).status).toBe(0);
+    commitAll(dir, 'install');
+    const run = install(dir, ['--rigor', 'strict', ...fromRelease()], PS_ENV);
+    expect(run.status, run.out).toBe(0);
+    expect(firstLine(dir, PS_SETTINGS)).toBe(`# mission-adjacent ${TAG} strict`);
+    expect(JSON.parse(read(dir, PS_FROZEN))).toEqual({
+      'scripts/deploy.ps1': { PSAvoidUsingInvokeExpression: { count: 1 }, PSAvoidUsingWriteHost: { count: 1 } },
+    });
+    expect(psLint(dir)).toEqual({ status: 0, out: '' });
+  });
+
+  it('refuses a rerun while a frozen rule has more problems than its count, and changes nothing', () => {
+    const dir = scratch({ files: { 'scripts/deploy.ps1': PS_INVOKE } });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()], PS_ENV).status).toBe(0);
+    writeFileSync(join(dir, 'scripts/more.ps1'), PS_INVOKE);
+    commitAll(dir, 'install, then a new problem past a red build');
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const run = install(dir, fromRelease(), PS_ENV);
+    expect(run.status).not.toBe(0);
+    expect(run.out).toContain('scripts/more.ps1 has 1 PSAvoidUsingInvokeExpression, frozen at 0');
+    expectUntouched(dir, head);
+  });
+
+  it('installs nothing for PowerShell in a repo without any', () => {
+    const dir = scratch({ typescript: true });
+    expect(install(dir, ['--rigor', 'baseline', ...fromRelease()]).status).toBe(0);
+    for (const path of [PS_SETTINGS, PS_FROZEN, PS_WRAPPER]) {
+      expect(existsSync(join(dir, path)), path).toBe(false);
+    }
+  });
+});
+
 describe('a failure changes nothing', () => {
   function fails(dir: string, args: string[], message: RegExp, env?: NodeJS.ProcessEnv): void {
     const head = git(dir, 'rev-parse', 'HEAD');
@@ -723,6 +830,26 @@ describe('a failure changes nothing', () => {
   it('when the repo has its own golangci-lint config', () => {
     const files = { ...GO_MODULE, '.golangci.yaml': 'version: "2"\n' };
     fails(scratch({ files }), ['--rigor', 'baseline', ...fromRelease()], /\.golangci\.yaml is already there/);
+  });
+
+  it('on PowerShell older than 7.4.6', () => {
+    const env = stubs({ pwsh: 'echo 7.4.5' });
+    fails(scratch({ files: { 'scripts/deploy.ps1': PS_CLEAN } }), ['--rigor', 'baseline', ...fromRelease()], /PowerShell 7\.4\.5 is too old\. It needs 7\.4\.6 or later/, env);
+  });
+
+  it('when the repo has PowerShell and there is no pwsh', () => {
+    const env = withoutPwsh();
+    fails(scratch({ files: { 'scripts/deploy.ps1': PS_CLEAN } }), ['--rigor', 'baseline', ...fromRelease()], /found PowerShell files but no pwsh on PATH/, env);
+  });
+
+  it('when the repo has its own PSScriptAnalyzer settings', () => {
+    const files = { 'scripts/deploy.ps1': PS_CLEAN, [PS_SETTINGS]: "@{ IncludeRules = @('PSAvoidUsingWriteHost') }\n" };
+    fails(scratch({ files }), ['--rigor', 'baseline', ...fromRelease()], /PSScriptAnalyzerSettings\.psd1 is already there and isn't from this installer/);
+  });
+
+  it('when the PSScriptAnalyzer download is refused', () => {
+    const env = { ...process.env, MISSION_ADJACENT_CACHE: mkdtempSync(join(tmpdir(), 'ma-ps-cache-')), PSSCRIPTANALYZER_URL: 'http://127.0.0.1:9/nothing.nupkg' };
+    fails(scratch({ files: { 'scripts/deploy.ps1': PS_CLEAN } }), ['--rigor', 'baseline', ...fromRelease()], /couldn't download PSScriptAnalyzer/, env);
   });
 
   it('on pnpm 9', () => {

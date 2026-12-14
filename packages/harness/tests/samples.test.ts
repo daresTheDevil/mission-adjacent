@@ -63,6 +63,23 @@ describe('readSamples', () => {
     expect(() => readSamples(stackDir, '.ts')).toThrow(/no rule folders/);
   });
 
+  it('takes any of several extensions, one file per kind', () => {
+    put('module-rule/bad.psm1', 'module bad');
+    put('module-rule/good.psm1', 'module good');
+    put('script-rule/bad.ps1', 'script bad');
+    expect(readSamples(stackDir, '.ps1', '.psm1').map((s) => s.path)).toEqual([
+      'module-rule/bad.psm1',
+      'module-rule/good.psm1',
+      'script-rule/bad.ps1',
+    ]);
+  });
+
+  it('throws on two files of one kind', () => {
+    put('a-rule/bad.ps1');
+    put('a-rule/bad.psm1');
+    expect(() => readSamples(stackDir, '.ps1', '.psm1')).toThrow(/bad\.ps1 and bad\.psm1/);
+  });
+
   it('ignores dotfiles', () => {
     put('.DS_Store');
     put('a-rule/.DS_Store');
