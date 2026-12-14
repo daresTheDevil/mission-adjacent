@@ -15,12 +15,16 @@
     "typecheck": "pnpm -r typecheck",
     "boundaries": "depcruise packages --config .dependency-cruiser.cjs",
     "changeset": "changeset",
-    "type-coverage": "type-coverage -p packages/eslint-plugin-mission-adjacent/tsconfig.json --strict --at-least 99.4 && type-coverage -p packages/harness/tsconfig.json --strict --at-least 99"
+    "type-coverage": "type-coverage -p packages/eslint-plugin-mission-adjacent/tsconfig.json --strict --at-least 99.4 && type-coverage -p packages/harness/tsconfig.json --strict --at-least 99",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.0",
     "dependency-cruiser": "^17.4.3",
     "type-coverage": "^2.30.3",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitepress": "2.0.0-alpha.21"
   }
 }
