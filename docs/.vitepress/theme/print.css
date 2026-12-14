@@ -1,0 +1,33 @@
+/* People print the vendor questions and take them to the meeting. Print the
+   page and nothing around it. */
+@media print {
+  .VPNav,
+  .VPLocalNav,
+  .VPSidebar,
+  .VPDocAside,
+  .VPDocFooter,
+  .VPFooter,
+  .aside {
+    display: none !important;
+  }
+
+  .VPContent,
+  .VPDoc,
+  .VPDoc .container,
+  .VPDoc .content,
+  .VPDoc .content-container {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .vp-doc table,
+  .vp-doc tr {
+    break-inside: avoid;
+  }
+
+  .vp-doc h2,
+  .vp-doc h3 {
+    break-after: avoid;
+  }
+}

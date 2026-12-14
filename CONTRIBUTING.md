@@ -32,9 +32,12 @@ pnpm --filter harness check:examples
 pnpm --filter harness check:rule-docs
 shellcheck scripts/install.sh scripts/build-release.sh scripts/check-go-freeze.sh scripts/compose-golangci.sh
 pnpm --filter harness test:install
+pnpm docs:build
 ```
 
 The first `verify:go` builds golangci-lint, about a minute. The first `verify:powershell` downloads PSScriptAnalyzer, 14.6 MB. `test:install` takes another minute or two and needs the network for pnpm install.
+
+`docs/` is also the site at https://daresthedevil.github.io/mission-adjacent/. `pnpm docs:dev` serves it locally. `docs:build` fails on a dead link, and a separate workflow runs it on every pull request and deploys from main.
 
 ## A new rule
 
