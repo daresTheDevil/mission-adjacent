@@ -26,6 +26,9 @@ bash "$dir/install.sh" "$tag" --rigor baseline
 Near mission-critical, and not claiming to be it. The rules that fly Mars
 landers, minus the part where it has to land.
 
+The docs are also a site, easier to read than this repo:
+https://daresthedevil.github.io/mission-adjacent/
+
 ---
 
 > ## Not for safety-critical use
@@ -386,6 +389,8 @@ for review. The rungs above it exist to keep that pile small.
 Most of what a small shop runs, it bought. [`docs/vendor-questions.md`](docs/vendor-questions.md)
 is what to ask a vendor about how their code gets built, checked and patched,
 with each question tied to a public source.
+It's also [on the site](https://daresthedevil.github.io/mission-adjacent/vendor-questions),
+which reads easier and prints clean.
 
 ## Packages
 
